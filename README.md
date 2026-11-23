@@ -14,9 +14,31 @@ cargo run --example gallery
 ```
 
 The gallery shows every reusable control in each theme. Desktop and Android
-metrics can be switched at runtime, and the "Enabled" toggle shows disabled
+metrics, each at comfortable or compact density, can be switched at runtime, and the "Enabled" toggle shows disabled
 states; Tab moves keyboard focus. `cargo test` renders it headlessly in every
 combination.
+
+## Changes in 5.0
+
+- `Density`: comfortable or compact spacing, independent of the input method.
+  `Metrics::touch_layout` now only means touch input (finger-sized controls,
+  bottom-sheet menus, long presses); the new `Metrics::density` sets content
+  margins, card gaps, the padding of cards, card headers and toolbars, tool
+  rail buttons and slider rows. Control heights do not change with density.
+- `Metrics::new(touch, density)` and `SliderMetrics::new(touch, density)`;
+  `SliderMetrics::for_metrics` sizes sliders for installed metrics.
+  `Metrics::ANDROID` is touch at compact density, `Metrics::DESKTOP` pointer
+  at comfortable density, and `Metrics::for_build_platform` picks between
+  them.
+- Single-row sliders (`SliderLayout::Auto`), `is_compact_portrait`,
+  `content_margin` and `card_gap` follow the installed density instead of
+  the build platform, so any platform can use the compact layouts.
+- Breaking: `Metrics` has a new `density` field; `Metrics::for_platform` and
+  `SliderMetrics::for_platform` are replaced by `new`.
+- Breaking: `compact_portrait_for_platform(viewport, android)` is
+  `compact_portrait_for_density(viewport, density)`.
+- Breaking: `tool_rail_icon_size` takes the `Ui`, since the rail button size
+  depends on density.
 
 ## Changes in 4.2
 

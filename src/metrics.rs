@@ -1,3 +1,22 @@
+/// How tightly panels, cards and sliders are packed. Control heights stay
+/// with the input method ([`Metrics::touch_layout`]); density changes the
+/// space around them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Density {
+    /// Roomy margins, card gaps and slider rows.
+    #[default]
+    Comfortable,
+    /// Tighter margins, card gaps, card headers, tool rails and slider rows,
+    /// and single-row sliders in portrait viewports.
+    Compact,
+}
+
+impl Density {
+    pub const fn is_compact(self) -> bool {
+        matches!(self, Self::Compact)
+    }
+}
+
 /// Shared layout and control metrics for the design system.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Metrics {
@@ -19,43 +38,59 @@ pub struct Metrics {
     pub floating_action_edge: f32,
     pub floating_action_margin: f32,
     pub window_margin: i8,
-    /// Touch-first layouts: compact rows in portrait viewports (Android).
+    /// Touch-first input: finger-sized controls, menus as bottom sheets and
+    /// long presses for context menus (Android).
     pub touch_layout: bool,
+    pub density: Density,
 }
 
 pub const DESKTOP_CONTROL_HEIGHT: f32 = 32.0;
 pub const ANDROID_CONTROL_HEIGHT: f32 = 40.0;
 
 impl Metrics {
-    pub const DESKTOP: Self = Self::for_platform(false);
-    pub const ANDROID: Self = Self::for_platform(true);
+    pub const DESKTOP: Self = Self::new(false, Density::Comfortable);
+    pub const ANDROID: Self = Self::new(true, Density::Compact);
 
-    pub const fn for_platform(android: bool) -> Self {
-        let control_height = if android {
+    /// Metrics for touch or pointer input at `density`.
+    pub const fn new(touch: bool, density: Density) -> Self {
+        let control_height = if touch {
             ANDROID_CONTROL_HEIGHT
         } else {
             DESKTOP_CONTROL_HEIGHT
         };
+        let compact = density.is_compact();
         Self {
             control_height,
             toolbar_height: control_height,
             toolbar_icon_edge: control_height,
-            tool_rail_icon_edge: 40.0,
+            // Touch keeps finger-sized rail buttons at every density.
+            tool_rail_icon_edge: if compact && !touch { 32.0 } else { 40.0 },
             space_xxs: 2.0,
             space_xs: 4.0,
             space_sm: 8.0,
             space_md: 12.0,
             space_lg: 16.0,
-            card_gap: 8.0,
-            content_margin: 12,
+            card_gap: if compact { 4.0 } else { 8.0 },
+            content_margin: if compact { 8 } else { 12 },
             card_radius: 8.0,
-            help_button_edge: if android { control_height } else { 28.0 },
+            help_button_edge: if touch { control_height } else { 28.0 },
             panel_title_height: 40.0,
             panel_title_text_size: 16.0,
-            floating_action_edge: if android { 52.0 } else { 46.0 },
+            floating_action_edge: if touch { 52.0 } else { 46.0 },
             floating_action_margin: 12.0,
-            window_margin: if android { 16 } else { 12 },
-            touch_layout: android,
+            window_margin: if touch { 16 } else { 12 },
+            touch_layout: touch,
+            density,
+        }
+    }
+
+    /// The build platform's metrics: [`Self::ANDROID`] on Android, otherwise
+    /// [`Self::DESKTOP`].
+    pub const fn for_build_platform() -> Self {
+        if cfg!(target_os = "android") {
+            Self::ANDROID
+        } else {
+            Self::DESKTOP
         }
     }
 
@@ -80,7 +115,7 @@ pub(crate) fn control_height(ui: &egui::Ui) -> f32 {
     Metrics::of(ui.ctx()).control_height
 }
 
-pub const METRICS: Metrics = Metrics::for_platform(cfg!(target_os = "android"));
+pub const METRICS: Metrics = Metrics::for_build_platform();
 pub const CONTROL_HEIGHT: f32 = METRICS.control_height;
 pub const TOOLBAR_HEIGHT: f32 = METRICS.toolbar_height;
 pub const TOOLBAR_ICON_EDGE: f32 = METRICS.toolbar_icon_edge;
@@ -120,5 +155,25 @@ mod tests {
             assert!(Metrics::ANDROID.floating_action_edge > ANDROID_CONTROL_HEIGHT);
             assert!(Metrics::DESKTOP.floating_action_edge > DESKTOP_CONTROL_HEIGHT);
         }
+    }
+
+    #[test]
+    fn density_changes_spacing_but_not_control_heights() {
+        for touch in [false, true] {
+            let comfortable = Metrics::new(touch, Density::Comfortable);
+            let compact = Metrics::new(touch, Density::Compact);
+            assert_eq!(compact.control_height, comfortable.control_height);
+            assert_eq!(compact.toolbar_icon_edge, comfortable.toolbar_icon_edge);
+            assert!(compact.content_margin < comfortable.content_margin);
+            assert!(compact.card_gap < comfortable.card_gap);
+        }
+        assert!(
+            Metrics::new(false, Density::Compact).tool_rail_icon_edge
+                < Metrics::DESKTOP.tool_rail_icon_edge
+        );
+        assert_eq!(
+            Metrics::new(true, Density::Compact).tool_rail_icon_edge,
+            Metrics::new(true, Density::Comfortable).tool_rail_icon_edge
+        );
     }
 }

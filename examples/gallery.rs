@@ -1,5 +1,5 @@
 //! Every reusable Moduwu control in each theme, with desktop or Android
-//! metrics selectable at runtime.
+//! metrics at either density selectable at runtime.
 //!
 //! Run with `cargo run --example gallery`. Tab moves keyboard focus through
 //! the controls; the "Disabled" toggle shows every control's disabled state.
@@ -14,9 +14,9 @@ use moduwu_design::{
     navigation_row, panel_title, primary_button, secondary_button, section_card,
     section_card_with_help, segmented_button, segmented_control, singleline_text_edit, submenu,
     tab_button, toggle, toggle_button, toggle_row, toggle_switch, toggle_with_help, toolbar_button,
-    toolbar_row, tree, AngleDial, AnimatedImage, Design, Dialog, DialogAction, DialogKeyboard,
-    DialogPreview, DialogSize, MenuItem, Metrics, NumberField, Slider, SliderLayout, SliderScale,
-    TreeRow, DIALOG_WIDTH_FORM, DIALOG_WIDTH_PREVIEW,
+    toolbar_row, tree, AngleDial, AnimatedImage, Density, Design, Dialog, DialogAction,
+    DialogKeyboard, DialogPreview, DialogSize, MenuItem, Metrics, NumberField, Slider,
+    SliderLayout, SliderScale, TreeRow, DIALOG_WIDTH_FORM, DIALOG_WIDTH_PREVIEW,
 };
 
 fn main() -> eframe::Result {
@@ -31,14 +31,25 @@ fn main() -> eframe::Result {
 enum Platform {
     #[default]
     Desktop,
+    DesktopCompact,
     Android,
+    AndroidComfortable,
 }
 
 impl Platform {
+    const ALL: [(Self, &str); 4] = [
+        (Self::Desktop, "Desktop"),
+        (Self::DesktopCompact, "Desktop compact"),
+        (Self::Android, "Android"),
+        (Self::AndroidComfortable, "Android comfortable"),
+    ];
+
     const fn metrics(self) -> Metrics {
         match self {
             Self::Desktop => Metrics::DESKTOP,
+            Self::DesktopCompact => Metrics::new(false, Density::Compact),
             Self::Android => Metrics::ANDROID,
+            Self::AndroidComfortable => Metrics::new(true, Density::Comfortable),
         }
     }
 }
@@ -147,10 +158,7 @@ impl Gallery {
             }
         });
         ui.horizontal_wrapped(|ui| {
-            for (platform, label) in [
-                (Platform::Desktop, "Desktop metrics"),
-                (Platform::Android, "Android metrics"),
-            ] {
+            for (platform, label) in Platform::ALL {
                 if segmented_button(ui, label, self.platform == platform, 150.0).clicked() {
                     self.platform = platform;
                 }
@@ -493,7 +501,7 @@ mod tests {
             modifiers: egui::Modifiers::NONE,
         };
         for design in Design::ALL {
-            for platform in [Platform::Desktop, Platform::Android] {
+            for (platform, _) in Platform::ALL {
                 for (enabled, compact_sliders) in [(true, false), (false, true)] {
                     let ctx = egui::Context::default();
                     let mut gallery = Gallery {

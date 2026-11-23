@@ -22,7 +22,7 @@ use egui::{self, emath::Numeric, Align, Align2, Color32, Layout, RichText, Sense
 
 use crate::buttons::interaction_visuals_for_flags;
 use crate::double_tap::{double_tapped, double_tapped_on};
-use crate::metrics::Metrics;
+use crate::metrics::{Density, Metrics};
 use crate::number_field::NumberField;
 use crate::responsive::is_compact_portrait;
 use crate::value_entry::touch_value_entry;
@@ -67,25 +67,46 @@ pub struct SliderMetrics {
 }
 
 impl SliderMetrics {
-    pub const DESKTOP: Self = Self::for_platform(false);
-    pub const ANDROID: Self = Self::for_platform(true);
-    pub const CURRENT: Self = Self::for_platform(cfg!(target_os = "android"));
+    pub const DESKTOP: Self = Self::for_metrics(Metrics::DESKTOP);
+    pub const ANDROID: Self = Self::for_metrics(Metrics::ANDROID);
+    pub const CURRENT: Self = Self::for_metrics(Metrics::for_build_platform());
 
     /// Slider sizes matching the [`Metrics`] in effect for `ctx`.
     pub fn of(ctx: &egui::Context) -> Self {
-        Self::for_platform(Metrics::of(ctx).touch_layout)
+        Self::for_metrics(Metrics::of(ctx))
     }
 
-    pub const fn for_platform(android: bool) -> Self {
+    /// Slider sizes for `metrics`' input method and density.
+    pub const fn for_metrics(metrics: Metrics) -> Self {
+        Self::new(metrics.touch_layout, metrics.density)
+    }
+
+    /// Slider sizes for touch or pointer input at `density`. Touch keeps the
+    /// label and value row at the control height so the value field stays a
+    /// finger-sized target; pointer layouts shrink it at compact density.
+    pub const fn new(touch: bool, density: Density) -> Self {
+        let control_height = Metrics::new(touch, density).control_height;
+        let (header_height, value_field_width, track_row_height, control_gap, row_bottom_space) =
+            match (touch, density) {
+                (false, Density::Comfortable) => (control_height, 72.0, 28.0, 4.0, 7.0),
+                (false, Density::Compact) => (22.0, 56.0, 20.0, 0.0, 2.0),
+                (true, Density::Comfortable) => (control_height, 72.0, 28.0, 4.0, 7.0),
+                (true, Density::Compact) => (control_height, 60.0, 24.0, 2.0, 3.0),
+            };
+        let handle_radius = match (touch, density) {
+            (true, _) => 8.0,
+            (false, Density::Comfortable) => 7.0,
+            (false, Density::Compact) => 6.0,
+        };
         Self {
-            header_height: Metrics::for_platform(android).control_height,
-            value_field_width: if android { 60.0 } else { 72.0 },
-            track_row_height: if android { 24.0 } else { 28.0 },
+            header_height,
+            value_field_width,
+            track_row_height,
             track_height: 4.0,
-            handle_radius: if android { 8.0 } else { 7.0 },
+            handle_radius,
             handle_touch_radius: 18.0,
-            control_gap: if android { 2.0 } else { 4.0 },
-            row_bottom_space: if android { 3.0 } else { 7.0 },
+            control_gap,
+            row_bottom_space,
         }
     }
 }
@@ -93,7 +114,8 @@ impl SliderMetrics {
 /// How [`Slider::show`] arranges the label, track and value field.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SliderLayout {
-    /// [`SliderLayout::Compact`] in Android portrait, otherwise stacked.
+    /// [`SliderLayout::Compact`] at compact density in portrait viewports
+    /// ([`crate::is_compact_portrait`]), otherwise stacked.
     #[default]
     Auto,
     /// Label and value on one row, the full-width track below.
@@ -484,6 +506,13 @@ pub(crate) fn value_field<Num: Numeric + Copy>(
         size,
         Layout::centered_and_justified(ui.layout().main_dir()),
         |ui| {
+            // A compact header row is shorter than a control; fit the field
+            // to it instead of letting the field's minimum size overflow it.
+            let spacing = ui.spacing_mut();
+            if size.y < spacing.interact_size.y {
+                spacing.interact_size.y = size.y;
+                spacing.button_padding.y = spacing.button_padding.y.min(2.0);
+            }
             let response = ui.add(
                 NumberField::new(value, range)
                     .speed(step)
@@ -1355,11 +1384,26 @@ mod tests {
             SliderMetrics::DESKTOP.header_height,
             Metrics::DESKTOP.control_height
         );
-        assert_eq!(
-            SliderMetrics::ANDROID.header_height,
-            Metrics::ANDROID.control_height
-        );
+        for density in [Density::Comfortable, Density::Compact] {
+            assert_eq!(
+                SliderMetrics::new(true, density).header_height,
+                Metrics::new(true, density).control_height
+            );
+        }
         const { assert!(SliderMetrics::ANDROID.handle_radius >= SliderMetrics::DESKTOP.handle_radius) };
+    }
+
+    #[test]
+    fn compact_density_shortens_pointer_slider_rows() {
+        let row = |metrics: SliderMetrics| {
+            metrics.header_height
+                + metrics.control_gap
+                + metrics.track_row_height
+                + metrics.row_bottom_space
+        };
+        let compact = SliderMetrics::new(false, Density::Compact);
+        assert!(row(compact) < row(SliderMetrics::DESKTOP) * 0.7);
+        assert!(compact.handle_radius * 2.0 <= compact.track_row_height);
     }
 
     #[test]

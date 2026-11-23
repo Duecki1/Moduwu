@@ -80,17 +80,18 @@ pub use menus::{
     overflow_menu, submenu, MenuItem,
 };
 pub use metrics::{
-    Metrics, ANDROID_CONTROL_HEIGHT, CARD_GAP, CARD_RADIUS, CONTENT_MARGIN, CONTROL_HEIGHT,
-    DESKTOP_CONTROL_HEIGHT, FLOATING_ACTION_EDGE, FLOATING_ACTION_MARGIN, HELP_BUTTON_EDGE,
-    METRICS, PANEL_TITLE_HEIGHT, PANEL_TITLE_TEXT_SIZE, SPACE_LG, SPACE_MD, SPACE_SM, SPACE_XS,
-    SPACE_XXS, TOOLBAR_HEIGHT, TOOLBAR_ICON_EDGE, TOOL_RAIL_ICON_EDGE, WINDOW_MARGIN,
+    Density, Metrics, ANDROID_CONTROL_HEIGHT, CARD_GAP, CARD_RADIUS, CONTENT_MARGIN,
+    CONTROL_HEIGHT, DESKTOP_CONTROL_HEIGHT, FLOATING_ACTION_EDGE, FLOATING_ACTION_MARGIN,
+    HELP_BUTTON_EDGE, METRICS, PANEL_TITLE_HEIGHT, PANEL_TITLE_TEXT_SIZE, SPACE_LG, SPACE_MD,
+    SPACE_SM, SPACE_XS, SPACE_XXS, TOOLBAR_HEIGHT, TOOLBAR_ICON_EDGE, TOOL_RAIL_ICON_EDGE,
+    WINDOW_MARGIN,
 };
 pub use modal_dialog::{Dialog, DialogResponse, DialogSize};
 pub use number_field::{arrow_step, step_focused, NumberField};
 pub use presets::Design;
 pub use preview_dialog::DialogPreview;
 pub use responsive::{
-    card_gap, compact_portrait_for_platform, content_margin, is_compact_portrait,
+    card_gap, compact_portrait_for_density, content_margin, is_compact_portrait,
     persisted_panel_width, ResponsiveWidth, ScreenLayout,
 };
 pub use scroll_into_view::{request_scroll_into_view, scroll_into_view_on_draw};

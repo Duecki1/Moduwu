@@ -193,7 +193,7 @@ mod tests {
     #[test]
     fn explicit_metrics_size_controls_for_another_platform() {
         let ctx = egui::Context::default();
-        let other = Metrics::for_platform(!METRICS.touch_layout);
+        let other = Metrics::new(!METRICS.touch_layout, crate::Density::Compact);
         Theme::dark(DARK).apply_with_metrics(&ctx, other);
         let style = ctx.style_of(ctx.theme());
         assert_eq!(style.spacing.interact_size.y, other.control_height);

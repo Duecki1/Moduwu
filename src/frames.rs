@@ -5,17 +5,18 @@ use egui::{
 
 use crate::forms::strong_with_help;
 use crate::metrics::{
-    control_height, Metrics, CARD_RADIUS, CONTENT_MARGIN, PANEL_TITLE_HEIGHT,
-    PANEL_TITLE_TEXT_SIZE, SPACE_SM, SPACE_XS, TOOLBAR_ICON_EDGE, TOOL_RAIL_ICON_EDGE,
+    control_height, Metrics, CARD_RADIUS, PANEL_TITLE_HEIGHT, PANEL_TITLE_TEXT_SIZE, SPACE_SM,
+    SPACE_XS, TOOLBAR_ICON_EDGE,
 };
-use crate::responsive::{content_margin, is_compact_portrait};
+use crate::responsive::content_margin;
 
 pub fn toolbar_icon_size() -> Vec2 {
     Vec2::splat(TOOLBAR_ICON_EDGE)
 }
 
-pub fn tool_rail_icon_size() -> Vec2 {
-    Vec2::splat(TOOL_RAIL_ICON_EDGE)
+/// Size of a tool rail button under the metrics in effect.
+pub fn tool_rail_icon_size(ui: &Ui) -> Vec2 {
+    Vec2::splat(Metrics::of(ui.ctx()).tool_rail_icon_edge)
 }
 
 pub fn prepare_toolbar(ui: &mut Ui) {
@@ -55,7 +56,7 @@ pub fn panel_title(ui: &mut Ui, title: impl Into<RichText>) -> InnerResponse<Res
 }
 
 pub fn toolbar_frame(ui: &Ui) -> Frame {
-    let compact = is_compact_portrait(ui);
+    let compact = Metrics::of(ui.ctx()).density.is_compact();
     let stroke = if cfg!(target_os = "android") {
         Stroke::new(1.0, ui.visuals().widgets.noninteractive.bg_stroke.color)
     } else {
@@ -64,7 +65,7 @@ pub fn toolbar_frame(ui: &Ui) -> Frame {
     Frame::new()
         .fill(ui.visuals().panel_fill)
         .inner_margin(Margin::symmetric(
-            if compact { 10 } else { CONTENT_MARGIN },
+            if compact { 10 } else { 12 },
             if compact { 4 } else { 6 },
         ))
         .stroke(stroke)
@@ -86,9 +87,15 @@ pub fn workspace_frame(ui: &Ui) -> Frame {
 }
 
 pub fn card_frame(ui: &Ui) -> Frame {
+    let horizontal_margin = content_margin(ui) + 2;
+    let vertical_margin = if Metrics::of(ui.ctx()).density.is_compact() {
+        6
+    } else {
+        horizontal_margin
+    };
     Frame::new()
         .fill(ui.visuals().faint_bg_color)
-        .inner_margin(Margin::same(content_margin(ui) + 2))
+        .inner_margin(Margin::symmetric(horizontal_margin, vertical_margin))
         .corner_radius(CARD_RADIUS)
         .stroke(Stroke::new(
             1.0,
@@ -136,9 +143,14 @@ pub fn card_header<R>(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui) -> R) -> I
 
 fn card_header_frame(ui: &Ui, fill: Color32) -> Frame {
     let horizontal_margin = content_margin(ui) + 2;
+    let vertical_margin = if Metrics::of(ui.ctx()).density.is_compact() {
+        4
+    } else {
+        10
+    };
     Frame::new()
         .fill(fill)
-        .inner_margin(Margin::symmetric(horizontal_margin, 10))
+        .inner_margin(Margin::symmetric(horizontal_margin, vertical_margin))
         .corner_radius(CARD_RADIUS)
         .stroke(Stroke::new(
             1.0,
@@ -299,8 +311,8 @@ mod tests {
     fn desktop_toolbar_removes_border_without_removing_padding() {
         egui::__run_test_ui(|ui| {
             let frame = toolbar_frame(ui);
-            assert_eq!(frame.inner_margin.left, CONTENT_MARGIN);
-            assert_eq!(frame.inner_margin.right, CONTENT_MARGIN);
+            assert_eq!(frame.inner_margin.left, Metrics::DESKTOP.content_margin);
+            assert_eq!(frame.inner_margin.right, Metrics::DESKTOP.content_margin);
             assert_eq!(frame.stroke, Stroke::NONE);
         });
     }

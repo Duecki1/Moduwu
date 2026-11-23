@@ -1,9 +1,6 @@
 use egui::{Ui, Vec2};
 
-use crate::metrics::{Metrics, CARD_GAP, CONTENT_MARGIN, SPACE_SM};
-
-const COMPACT_PORTRAIT_CARD_GAP: f32 = SPACE_SM;
-const COMPACT_PORTRAIT_CONTENT_MARGIN: i8 = SPACE_SM as i8;
+use crate::metrics::{Density, Metrics};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ResponsiveWidth {
@@ -93,31 +90,27 @@ pub fn persisted_panel_width(
     })
 }
 
-pub fn compact_portrait_for_platform(viewport: Vec2, android: bool) -> bool {
-    android && viewport.x < viewport.y
+/// Whether `viewport` at `density` takes the single-row compact layouts:
+/// compact density in a portrait viewport.
+pub fn compact_portrait_for_density(viewport: Vec2, density: Density) -> bool {
+    density.is_compact() && viewport.x < viewport.y
 }
 
 pub fn is_compact_portrait(ui: &Ui) -> bool {
-    compact_portrait_for_platform(
+    compact_portrait_for_density(
         ui.ctx().content_rect().size(),
-        Metrics::of(ui.ctx()).touch_layout,
+        Metrics::of(ui.ctx()).density,
     )
 }
 
+/// Inner margin of panels and cards under the metrics in effect.
 pub fn content_margin(ui: &Ui) -> i8 {
-    if is_compact_portrait(ui) {
-        COMPACT_PORTRAIT_CONTENT_MARGIN
-    } else {
-        CONTENT_MARGIN
-    }
+    Metrics::of(ui.ctx()).content_margin
 }
 
+/// Adds the gap between two cards under the metrics in effect.
 pub fn card_gap(ui: &mut Ui) {
-    let gap = if is_compact_portrait(ui) {
-        COMPACT_PORTRAIT_CARD_GAP
-    } else {
-        CARD_GAP
-    };
+    let gap = Metrics::of(ui.ctx()).card_gap;
     let explicit_space = (gap - ui.spacing().item_spacing.y).max(0.0);
     ui.add_space(explicit_space);
 }
@@ -137,12 +130,15 @@ mod tests {
     }
 
     #[test]
-    fn compact_density_is_limited_to_android_portrait() {
+    fn single_row_layouts_need_compact_density_in_portrait() {
         let portrait = egui::vec2(411.0, 891.0);
         let landscape = egui::vec2(891.0, 411.0);
-        assert!(compact_portrait_for_platform(portrait, true));
-        assert!(!compact_portrait_for_platform(landscape, true));
-        assert!(!compact_portrait_for_platform(portrait, false));
+        assert!(compact_portrait_for_density(portrait, Density::Compact));
+        assert!(!compact_portrait_for_density(landscape, Density::Compact));
+        assert!(!compact_portrait_for_density(
+            portrait,
+            Density::Comfortable
+        ));
     }
 
     #[test]
