@@ -350,10 +350,7 @@ fn picker_body<R>(
     }
     // A solid scrollbar, so a picker taller than its room shows that more
     // choices follow.
-    let mut scroll = egui::style::ScrollStyle::solid();
-    scroll.bar_width = 7.0;
-    scroll.bar_inner_margin = 7.0;
-    ui.spacing_mut().scroll = scroll;
+    ui.spacing_mut().scroll = crate::theme::solid_scroll_style(ui);
     // A popup offers its contents only the height it had the frame before,
     // which would keep the scroll area at its first height. The minimum lets
     // it grow to its contents, up to `size.y`.

@@ -100,7 +100,7 @@ pub use slider::{
     SliderScale,
 };
 pub use switch::{toggle, toggle_row, toggle_switch};
-pub use theme::{Palette, Theme, ThemeMode};
+pub use theme::{solid_scroll_style, Palette, Theme, ThemeMode, SCROLL_FADE};
 pub use tiles::{
     picker_menu, picker_popup, tile_width, IconTile, Picker, PickerPlacement, TileSize,
 };

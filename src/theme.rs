@@ -2,6 +2,25 @@ use egui::{self, Color32, Margin, Stroke};
 
 use crate::metrics::{Metrics, CARD_RADIUS, METRICS, SPACE_LG, SPACE_SM};
 
+/// How scroll areas fade their edges where content continues beyond them:
+/// the content dissolves into the background over [`SCROLL_FADE`]'s size,
+/// fully at the edge, so people can tell there is more to scroll to. The
+/// fade grows as the hidden content does and disappears at either end.
+pub const SCROLL_FADE: egui::style::ScrollFadeStyle = egui::style::ScrollFadeStyle {
+    strength: 1.0,
+    size: 28.0,
+};
+
+/// A solid scroll bar beside the content, for lists that should show they
+/// scroll, keeping the theme's edge fade ([`SCROLL_FADE`]).
+pub fn solid_scroll_style(ui: &egui::Ui) -> egui::style::ScrollStyle {
+    let mut style = egui::style::ScrollStyle::solid();
+    style.bar_width = 7.0;
+    style.bar_inner_margin = 7.0;
+    style.fade = ui.spacing().scroll.fade;
+    style
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ThemeMode {
     Dark,
@@ -150,6 +169,7 @@ impl Theme {
         style.spacing.window_margin = Margin::same(metrics.window_margin);
         style.spacing.menu_margin = Margin::same(SPACE_SM as i8);
         style.spacing.indent = SPACE_LG;
+        style.spacing.scroll.fade = SCROLL_FADE;
         ctx.set_style_of(egui_theme, style);
         ctx.set_theme(egui_theme);
         ctx.request_repaint();
@@ -188,6 +208,7 @@ mod tests {
             Margin::same(METRICS.window_margin)
         );
         assert_eq!(style.visuals.selection.bg_fill, DARK.accent);
+        assert_eq!(style.spacing.scroll.fade, SCROLL_FADE);
     }
 
     #[test]

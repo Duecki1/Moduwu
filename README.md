@@ -33,6 +33,10 @@ combination.
 - Single-row sliders (`SliderLayout::Auto`), `is_compact_portrait`,
   `content_margin` and `card_gap` follow the installed density instead of
   the build platform, so any platform can use the compact layouts.
+- Scroll areas fade their edges where content continues (`SCROLL_FADE`,
+  installed by the theme), so lists show that they scroll.
+  `solid_scroll_style` gives the solid 7-point scroll bar used by pickers
+  while keeping that fade.
 - Breaking: `Metrics` has a new `density` field; `Metrics::for_platform` and
   `SliderMetrics::for_platform` are replaced by `new`.
 - Breaking: `compact_portrait_for_platform(viewport, android)` is
