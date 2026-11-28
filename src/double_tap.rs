@@ -109,25 +109,27 @@ mod tests {
         fn frame(&mut self, events: Vec<Event>, dt: f64) -> usize {
             self.time += dt;
             let mut doubles = 0;
-            let _ = self.ctx.run_ui(
-                RawInput {
-                    screen_rect: Some(egui::Rect::from_min_size(
-                        egui::Pos2::ZERO,
-                        egui::vec2(400.0, 400.0),
-                    )),
-                    time: Some(self.time),
-                    events,
-                    ..RawInput::default()
-                },
-                |ui| {
-                    let response = ui.allocate_rect(
-                        egui::Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(300.0, 300.0)),
-                        Sense::click(),
-                    );
-                    doubles += usize::from(double_tapped(&response));
-                    doubles += usize::from(double_tapped(&response));
-                },
-            );
+            self.ctx
+                .run_ui(
+                    RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            egui::vec2(400.0, 400.0),
+                        )),
+                        time: Some(self.time),
+                        events,
+                        ..RawInput::default()
+                    },
+                    |ui| {
+                        let response = ui.allocate_rect(
+                            egui::Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(300.0, 300.0)),
+                            Sense::click(),
+                        );
+                        doubles += usize::from(double_tapped(&response));
+                        doubles += usize::from(double_tapped(&response));
+                    },
+                )
+                .drop_without_applying_deltas();
             doubles
         }
 

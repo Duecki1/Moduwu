@@ -215,7 +215,7 @@ mod tests {
         };
         // egui settles an anchored window's size and place over a few frames.
         for _ in 0..10 {
-            let _ = ctx.run_ui(
+            ctx.run_ui(
                 egui::RawInput {
                     screen_rect: Some(Rect::from_min_size(Pos2::ZERO, screen)),
                     ..Default::default()
@@ -257,7 +257,8 @@ mod tests {
                     rendered.plain_window =
                         plain.map_or(Rect::NOTHING, |plain| plain.response.rect);
                 },
-            );
+            )
+            .drop_without_applying_deltas();
         }
         rendered
     }

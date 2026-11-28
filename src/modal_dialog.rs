@@ -379,7 +379,7 @@ mod tests {
         body_rows: usize,
     ) -> Frame {
         let mut frame = None;
-        let _ = ctx.run_ui(
+        ctx.run_ui(
             egui::RawInput {
                 screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, viewport)),
                 events,
@@ -415,7 +415,8 @@ mod tests {
                     action,
                 });
             },
-        );
+        )
+        .drop_without_applying_deltas();
         frame.expect("the dialog renders every frame")
     }
 
@@ -647,7 +648,7 @@ mod tests {
             // A tall scrolling column grows into its final height over a few
             // frames.
             for _ in 0..12 {
-                let _ = ctx.run_ui(
+                ctx.run_ui(
                     egui::RawInput {
                         screen_rect: Some(screen),
                         ..Default::default()
@@ -675,7 +676,8 @@ mod tests {
                             );
                         rects = Some((response.response.rect, preview, controls, footer));
                     },
-                );
+                )
+                .drop_without_applying_deltas();
             }
             let (dialog, preview, controls, footer) = rects.expect("dialog renders");
             assert!(preview.height() > 40.0, "{viewport:?}: preview {preview:?}");
@@ -698,7 +700,7 @@ mod tests {
         let ctx = desktop();
         let mut rects = None;
         for _ in 0..3 {
-            let _ = ctx.run_ui(
+            ctx.run_ui(
                 egui::RawInput {
                     screen_rect: Some(egui::Rect::from_min_size(
                         egui::Pos2::ZERO,
@@ -717,7 +719,8 @@ mod tests {
                         },
                     );
                 },
-            );
+            )
+            .drop_without_applying_deltas();
         }
         let (primary, cancel) = rects.expect("footer renders");
         assert!(cancel.right() < primary.left());

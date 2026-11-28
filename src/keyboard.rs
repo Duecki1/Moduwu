@@ -63,7 +63,7 @@ mod tests {
 
     fn run(ctx: &Context, inset: Option<f32>) -> Rect {
         let mut rect = Rect::NOTHING;
-        let _ = ctx.run_ui(
+        ctx.run_ui(
             egui::RawInput {
                 screen_rect: Some(Rect::from_min_size(
                     egui::Pos2::ZERO,
@@ -77,7 +77,8 @@ mod tests {
                 }
                 rect = unobscured_content_rect(ui.ctx());
             },
-        );
+        )
+        .drop_without_applying_deltas();
         rect
     }
 
@@ -96,13 +97,14 @@ mod tests {
         let ctx = Context::default();
         let frame = |request: bool| {
             let mut requested = false;
-            let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+            ctx.run_ui(egui::RawInput::default(), |ui| {
                 // The platform layer asks first, as an application frame does.
                 requested = numeric_keyboard_requested(ui.ctx());
                 if request {
                     request_numeric_keyboard(ui.ctx());
                 }
-            });
+            })
+            .drop_without_applying_deltas();
             requested
         };
         assert!(!frame(true));

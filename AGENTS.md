@@ -18,7 +18,7 @@ controls shared by applications such as CalibRaw.
   application, accessibility), not just construction.
 - Public API changes follow semantic versioning. Note breaking changes and
   coordinate them with dependent applications before release.
-- `rust-version` stays at or below CalibRaw's (1.92).
+- `rust-version` stays at or below CalibRaw's (1.95).
 - Small helpers can be plain functions; add a builder only when a control has
   several optional settings.
 

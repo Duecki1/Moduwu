@@ -1124,25 +1124,27 @@ mod tests {
             let (enabled, covered) = (self.enabled, self.covered);
             let value = &mut self.value;
             self.time += 0.05;
-            let _ = self.ctx.run_ui(input(self.time, events), |ui| {
-                ui.set_width(400.0);
-                ui.add_enabled_ui(enabled, |ui| {
-                    Slider::new("Quality", value, 1..=100)
-                        .layout(SliderLayout::Stacked)
-                        .show(ui);
-                });
-                if covered {
-                    egui::Area::new(egui::Id::new("test-bottom-bar"))
-                        .order(egui::Order::Foreground)
-                        .fixed_pos(pos2(0.0, METRICS.header_height + METRICS.control_gap))
-                        .show(ui.ctx(), |ui| {
-                            ui.allocate_exact_size(
-                                egui::vec2(400.0, METRICS.track_row_height),
-                                Sense::click_and_drag(),
-                            );
-                        });
-                }
-            });
+            self.ctx
+                .run_ui(input(self.time, events), |ui| {
+                    ui.set_width(400.0);
+                    ui.add_enabled_ui(enabled, |ui| {
+                        Slider::new("Quality", value, 1..=100)
+                            .layout(SliderLayout::Stacked)
+                            .show(ui);
+                    });
+                    if covered {
+                        egui::Area::new(egui::Id::new("test-bottom-bar"))
+                            .order(egui::Order::Foreground)
+                            .fixed_pos(pos2(0.0, METRICS.header_height + METRICS.control_gap))
+                            .show(ui.ctx(), |ui| {
+                                ui.allocate_exact_size(
+                                    egui::vec2(400.0, METRICS.track_row_height),
+                                    Sense::click_and_drag(),
+                                );
+                            });
+                    }
+                })
+                .drop_without_applying_deltas();
         }
 
         fn click(&mut self, pos: egui::Pos2) {
@@ -1206,7 +1208,7 @@ mod tests {
                     let mut value = initial;
                     let mut show = |events| {
                         time += 0.05;
-                        let _ = ctx.run_ui(input(time, events), |ui| {
+                        ctx.run_ui(input(time, events), |ui| {
                             let mut slider = Slider::new("Saturation", &mut value, -100.0..=100.0)
                                 .layout(SliderLayout::Stacked);
                             if let Some(reset) = reset {
@@ -1216,7 +1218,8 @@ mod tests {
                                 slider = slider.gradient(|t| Color32::from_gray((t * 255.0) as u8));
                             }
                             slider.show(ui);
-                        });
+                        })
+                        .drop_without_applying_deltas();
                     };
                     show(Vec::new());
                     let pos = if click_label {
@@ -1282,7 +1285,7 @@ mod tests {
         let mut time = 0.0;
         let mut show = |events| {
             time += 0.05;
-            let _ = ctx.run_ui(input(time, events), |ui| {
+            ctx.run_ui(input(time, events), |ui| {
                 let response = Slider::new("inline-reset-test", &mut value, 0.0..=1.0)
                     .decimals(5)
                     .step(0.01)
@@ -1290,7 +1293,8 @@ mod tests {
                     .layout(SliderLayout::Stacked)
                     .show_track(ui, 100.0);
                 reset_seen |= response.reset_requested;
-            });
+            })
+            .drop_without_applying_deltas();
         };
         show(Vec::new());
         let pos = pos2(50.0, METRICS.track_row_height * 0.5);
@@ -1345,13 +1349,14 @@ mod tests {
         let mut time = 0.0;
         let mut show = |events| {
             time += 0.05;
-            let _ = ctx.run_ui(input(time, events), |ui| {
+            ctx.run_ui(input(time, events), |ui| {
                 ui.set_width(400.0);
                 Slider::new("Temperature", &mut value, 2_000.0..=20_000.0)
                     .scale(SliderScale::Reciprocal)
                     .layout(SliderLayout::Stacked)
                     .show(ui);
-            });
+            })
+            .drop_without_applying_deltas();
         };
         show(Vec::new());
         let handle = pos2(400.0 - METRICS.handle_radius, TRACK_Y);
@@ -1597,6 +1602,9 @@ mod tests {
     fn foreground_layer_blocks_a_drag_beneath_it() {
         let mut harness = Harness::new();
         harness.covered = true;
+        // A new area sizes itself on its first frame and takes the pointer
+        // from the next one.
+        harness.frame(Vec::new());
         harness.frame(Vec::new());
         harness.frame(drag(pos2(100.0, TRACK_Y), pos2(300.0, TRACK_Y)));
         assert_eq!(harness.value, 50);
@@ -1654,11 +1662,12 @@ mod tests {
         ctx.enable_accesskit();
         let mut value = 40_u8;
         let mut run = |events| {
-            let output = ctx.run_ui(input(0.0, events), |ui| {
+            let mut output = ctx.run_ui(input(0.0, events), |ui| {
                 Slider::new("Quality", &mut value, 0..=100)
                     .layout(SliderLayout::Stacked)
                     .show(ui);
             });
+            output.textures_delta.clear();
             let update = output
                 .platform_output
                 .accesskit_update

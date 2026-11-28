@@ -394,7 +394,7 @@ mod tests {
         let ctx = egui::Context::default();
         crate::Design::ObsidianBlue.theme().apply(&ctx);
         let mut child_arrow = Rect::NOTHING;
-        let output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
             tree(ui, |ui| {
                 TreeRow::new("parent", "Parent")
                     .icon("P")
@@ -408,6 +408,7 @@ mod tests {
                 );
             });
         });
+        output.textures_delta.clear();
         let icon = painted_text_rect(&output.shapes, "P").expect("the icon is painted");
         assert!(
             (child_arrow.center().x - icon.center().x).abs() < 1.0,

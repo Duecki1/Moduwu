@@ -2,18 +2,18 @@
 name = "moduwu-design"
 version = "5.0.0"
 edition = "2021"
-rust-version = "1.92.0"
+rust-version = "1.95.0"
 authors = ["Duecki <dueckis@dueckis.de>"]
 license = "GPL-3.0-or-later"
 readme = "README.md"
 description = "Moduwu Design: reusable egui themes, controls, and responsive layout primitives"
 
 [dependencies]
-egui = "0.35"
+egui = "0.36"
 image = { version = "0.25", default-features = false, features = ["gif", "webp"] }
 
 [dev-dependencies]
-eframe = { version = "0.35", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+eframe = { version = "0.36", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
 
 [[example]]
 name = "gallery"

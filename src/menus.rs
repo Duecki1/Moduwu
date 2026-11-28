@@ -473,7 +473,7 @@ mod tests {
     }
 
     fn frame(ctx: &Context, time: f64, events: Vec<Event>, show: &mut impl FnMut(&mut Ui)) {
-        let _ = ctx.run_ui(
+        ctx.run_ui(
             egui::RawInput {
                 screen_rect: Some(Rect::from_min_size(Pos2::ZERO, VIEWPORT)),
                 time: Some(time),
@@ -481,7 +481,8 @@ mod tests {
                 ..Default::default()
             },
             |ui| show(ui),
-        );
+        )
+        .drop_without_applying_deltas();
     }
 
     /// Taps `at` starting at `time`, then draws one more frame, which a sheet

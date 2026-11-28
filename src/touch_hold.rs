@@ -133,14 +133,15 @@ mod tests {
 
     fn frame(ctx: &Context, time: f64, events: Vec<egui::Event>) -> [TouchHold; 2] {
         let mut holds = [TouchHold::default(); 2];
-        let _ = ctx.run_ui(
+        ctx.run_ui(
             egui::RawInput {
                 time: Some(time),
                 events,
                 ..Default::default()
             },
             |ui| holds = [touch_hold(ui.ctx()), touch_hold(ui.ctx())],
-        );
+        )
+        .drop_without_applying_deltas();
         holds
     }
 

@@ -340,7 +340,7 @@ mod tests {
         let rect = Rect::from_min_size(egui::pos2(10.0, 10.0), egui::vec2(80.0, 40.0));
         let mut ui_id = None;
         let mut frame = |time: f64, events: Vec<egui::Event>| {
-            let _ = ctx.run_ui(
+            ctx.run_ui(
                 egui::RawInput {
                     time: Some(time),
                     events,
@@ -350,7 +350,8 @@ mod tests {
                     let response = animation.show(ui, rect, "Help clip");
                     ui_id = Some(response.id);
                 },
-            );
+            )
+            .drop_without_applying_deltas();
             ctx.data(|data| data.get_temp::<Playback>(ui_id.unwrap()))
                 .unwrap()
         };

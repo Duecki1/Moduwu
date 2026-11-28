@@ -241,10 +241,11 @@ mod tests {
         events: Vec<Event>,
     ) -> (bool, bool) {
         let mut state = (false, false);
-        let _ = ctx.run_ui(input(time, events), |ui| {
+        ctx.run_ui(input(time, events), |ui| {
             let response = ui.add(NumberField::new(value, -limit..=limit).speed(0.05));
             state = (response.has_focus(), response.changed());
-        });
+        })
+        .drop_without_applying_deltas();
         state
     }
 
@@ -343,9 +344,10 @@ mod tests {
         let ctx = egui::Context::default();
         ctx.enable_accesskit();
         let mut value = 42_u32;
-        let output = ctx.run_ui(input(0.0, Vec::new()), |ui| {
+        let mut output = ctx.run_ui(input(0.0, Vec::new()), |ui| {
             ui.add(NumberField::new(&mut value, 0..=100).suffix(" px"));
         });
+        output.textures_delta.clear();
         let update = output
             .platform_output
             .accesskit_update

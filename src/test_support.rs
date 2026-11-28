@@ -43,13 +43,14 @@ pub(crate) fn run_frame(
     show: &mut impl FnMut(&mut Ui) -> Rect,
 ) -> (Rect, Vec<egui::output::OutputEvent>) {
     let mut rect = Rect::NOTHING;
-    let output = ctx.run_ui(
+    let mut output = ctx.run_ui(
         egui::RawInput {
             events,
             ..Default::default()
         },
         |ui| rect = show(ui),
     );
+    output.textures_delta.clear();
     (rect, output.platform_output.events)
 }
 
@@ -97,13 +98,14 @@ pub(crate) fn label_positions_idle_and_hovered(
     crate::Design::ObsidianBlue.theme().apply(&ctx);
     let mut paint = |events: Vec<egui::Event>| {
         let mut rect = Rect::NOTHING;
-        let output = ctx.run_ui(
+        let mut output = ctx.run_ui(
             egui::RawInput {
                 events,
                 ..Default::default()
             },
             |ui| rect = show(ui),
         );
+        output.textures_delta.clear();
         let pos = output
             .shapes
             .iter()

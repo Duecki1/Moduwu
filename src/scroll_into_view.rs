@@ -62,7 +62,7 @@ mod tests {
 
     fn run(ctx: &Context, draw_target: bool) -> f32 {
         let mut offset = 0.0;
-        let _ = ctx.run_ui(
+        ctx.run_ui(
             egui::RawInput {
                 screen_rect: Some(Rect::from_min_size(
                     egui::Pos2::ZERO,
@@ -85,7 +85,8 @@ mod tests {
                     .offset
                     .y;
             },
-        );
+        )
+        .drop_without_applying_deltas();
         offset
     }
 

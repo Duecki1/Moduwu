@@ -455,7 +455,7 @@ mod tests {
     fn themed_icon_buttons_are_exactly_the_requested_width() {
         let ctx = egui::Context::default();
         crate::Design::ObsidianBlue.theme().apply(&ctx);
-        let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+        ctx.run_ui(egui::RawInput::default(), |ui| {
             ui.horizontal_wrapped(|ui| {
                 let size = egui::vec2(32.0, 32.0);
                 let padding = ui.spacing().button_padding;
@@ -469,7 +469,8 @@ mod tests {
                 }
                 assert_eq!(ui.spacing().button_padding, padding);
             });
-        });
+        })
+        .drop_without_applying_deltas();
     }
 
     #[test]

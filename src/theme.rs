@@ -219,9 +219,10 @@ mod tests {
         let style = ctx.style_of(ctx.theme());
         assert_eq!(style.spacing.interact_size.y, other.control_height);
         assert_eq!(Metrics::of(&ctx), other);
-        let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+        ctx.run_ui(egui::RawInput::default(), |ui| {
             let response = crate::secondary_button(ui, "Button");
             assert_eq!(response.rect.height(), other.control_height);
-        });
+        })
+        .drop_without_applying_deltas();
     }
 }

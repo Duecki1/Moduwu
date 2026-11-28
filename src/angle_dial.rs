@@ -313,28 +313,32 @@ mod tests {
             harness
         }
 
-        fn frame(&mut self, events: Vec<Event>, modifiers: Modifiers) -> bool {
+        fn frame(&mut self, mut events: Vec<Event>, modifiers: Modifiers) -> bool {
             self.time += 0.05;
+            // egui keeps the held modifiers between frames and updates them
+            // from this event, so it leads each frame's input.
+            events.insert(0, Event::ModifiersChanged(modifiers));
             let (enabled, value) = (self.enabled, &mut self.value);
             let mut changed = false;
-            let _ = self.ctx.run_ui(
-                RawInput {
-                    screen_rect: Some(egui::Rect::from_min_size(
-                        egui::Pos2::ZERO,
-                        egui::vec2(400.0, 120.0),
-                    )),
-                    time: Some(self.time),
-                    events,
-                    modifiers,
-                    ..RawInput::default()
-                },
-                |ui| {
-                    ui.set_width(400.0);
-                    ui.add_enabled_ui(enabled, |ui| {
-                        changed = AngleDial::new("Angle", value).reset_to(30.0).show(ui);
-                    });
-                },
-            );
+            self.ctx
+                .run_ui(
+                    RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            egui::vec2(400.0, 120.0),
+                        )),
+                        time: Some(self.time),
+                        events,
+                        ..RawInput::default()
+                    },
+                    |ui| {
+                        ui.set_width(400.0);
+                        ui.add_enabled_ui(enabled, |ui| {
+                            changed = AngleDial::new("Angle", value).reset_to(30.0).show(ui);
+                        });
+                    },
+                )
+                .drop_without_applying_deltas();
             changed
         }
 

@@ -488,7 +488,8 @@ mod tests {
             events,
             ..Default::default()
         };
-        let _ = ctx.run_ui(input, |ui| gallery.show(ui));
+        ctx.run_ui(input, |ui| gallery.show(ui))
+            .drop_without_applying_deltas();
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # Moduwu Design
 
-A standalone Rust library for egui 0.35, extracted from CalibRaw. It provides
+A standalone Rust library for egui 0.36, extracted from CalibRaw. It provides
 six theme presets (Obsidian Blue, Obsidian Red, Porcelain, Daylight, and
 Plain Grey in dark and light),
 custom palette support, spacing and sizing metrics, cards, toolbar rows,

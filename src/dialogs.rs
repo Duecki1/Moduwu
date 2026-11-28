@@ -354,30 +354,32 @@ mod tests {
     fn dialog_text_field_fills_the_width_at_control_height() {
         let ctx = egui::Context::default();
         let mut text = String::from("Name");
-        let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+        ctx.run_ui(egui::RawInput::default(), |ui| {
             ui.set_width(240.0);
             let width = ui.available_width();
             let response = dialog_text_field(ui, &mut text, "name", "Hint");
             assert_eq!(response.rect.width(), width);
             assert_eq!(response.rect.height(), CONTROL_HEIGHT);
-        });
+        })
+        .drop_without_applying_deltas();
     }
 
     #[test]
     fn dialog_window_shrinks_to_short_content() {
         let ctx = egui::Context::default();
         // Reuse the id of the old title-bar dialog, which started at 420 px high.
-        let _ = ctx.run_ui(egui::RawInput::default(), |root| {
+        ctx.run_ui(egui::RawInput::default(), |root| {
             egui::Window::new("Compact dialog")
                 .default_size([DIALOG_WIDTH_FORM, 420.0])
                 .resizable(false)
                 .show(root.ctx(), |ui| {
                     ui.label("A short message");
                 });
-        });
+        })
+        .drop_without_applying_deltas();
         for _ in 0..3 {
             let mut height = None;
-            let _ = ctx.run_ui(egui::RawInput::default(), |root| {
+            ctx.run_ui(egui::RawInput::default(), |root| {
                 height = dialog_window("Compact dialog", root.ctx(), DIALOG_WIDTH_FORM)
                     .show(root.ctx(), |ui| {
                         ui.label("A short message");
@@ -386,7 +388,8 @@ mod tests {
                         });
                     })
                     .map(|response| response.response.rect.height());
-            });
+            })
+            .drop_without_applying_deltas();
             assert!(
                 height.is_some_and(|height| height < 200.0),
                 "height: {height:?}"
@@ -399,7 +402,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut geometry = None;
         for _ in 0..3 {
-            let _ = ctx.run_ui(
+            ctx.run_ui(
                 egui::RawInput {
                     screen_rect: Some(egui::Rect::from_min_size(
                         egui::Pos2::ZERO,
@@ -427,7 +430,7 @@ mod tests {
                         result.inner.map(|button| (result.response.rect, button))
                     });
                 },
-            );
+            ).drop_without_applying_deltas();
         }
         let (window, button) = geometry.expect("dialog and action should render");
         assert!(window.height() > 200.0, "window {window:?}");
@@ -455,7 +458,7 @@ mod tests {
                     },
                 ]
             };
-            let _ = ctx.run_ui(
+            ctx.run_ui(
                 egui::RawInput {
                     screen_rect: Some(egui::Rect::from_min_size(
                         egui::Pos2::ZERO,
@@ -484,7 +487,7 @@ mod tests {
                         result.inner.map(|button| (result.response.rect, button))
                     });
                 },
-            );
+            ).drop_without_applying_deltas();
         }
         let (window, button) = geometry.expect("dialog and action should render");
         assert!(
@@ -499,7 +502,7 @@ mod tests {
         for (width, height) in [(720.0, 700.0), (720.0, 260.0), (180.0, 260.0)] {
             let mut geometry = None;
             for _ in 0..3 {
-                let _ = ctx.run_ui(
+                ctx.run_ui(
                     egui::RawInput {
                         screen_rect: Some(egui::Rect::from_min_size(
                             egui::Pos2::ZERO,
@@ -536,7 +539,7 @@ mod tests {
                             footer_rect.map(|footer| (result.response.rect, footer))
                         });
                     },
-                );
+                ).drop_without_applying_deltas();
             }
             let (window, footer) = geometry.expect("dialog footer should render");
             assert!(
@@ -555,7 +558,7 @@ mod tests {
     fn dialog_actions_wrap_within_narrow_width() {
         let ctx = egui::Context::default();
         let mut footer_height = None;
-        let _ = ctx.run_ui(
+        ctx.run_ui(
             egui::RawInput {
                 screen_rect: Some(egui::Rect::from_min_size(
                     egui::Pos2::ZERO,
@@ -580,7 +583,8 @@ mod tests {
                     },
                 );
             },
-        );
+        )
+        .drop_without_applying_deltas();
         assert!(footer_height.is_some_and(|height| height > CONTROL_HEIGHT));
     }
 
@@ -614,7 +618,7 @@ mod tests {
         let mut action = DialogAction::None;
         let mut consumed_before_fallback = false;
         let mut key_remains = false;
-        let _ = ctx.run_ui(
+        ctx.run_ui(
             egui::RawInput {
                 events: vec![key_press(key)],
                 ..Default::default()
@@ -627,7 +631,8 @@ mod tests {
                 action = dialog_keyboard_action(ui, keyboard, confirm_enabled);
                 key_remains = ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, key));
             },
-        );
+        )
+        .drop_without_applying_deltas();
         (action, consumed_before_fallback, key_remains)
     }
 
@@ -641,7 +646,7 @@ mod tests {
         let mut action = DialogAction::None;
         let mut consumed_before_buttons = false;
         let mut key_remains = false;
-        let _ = ctx.run_ui(
+        ctx.run_ui(
             egui::RawInput {
                 events: vec![key_press(key)],
                 ..Default::default()
@@ -661,7 +666,8 @@ mod tests {
                 );
                 key_remains = ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, key));
             },
-        );
+        )
+        .drop_without_applying_deltas();
         (action, consumed_before_buttons, key_remains)
     }
 
@@ -758,7 +764,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut action = DialogAction::None;
         let mut remains = false;
-        let _ = ctx.run_ui(
+        ctx.run_ui(
             egui::RawInput {
                 events: vec![escape_event()],
                 ..Default::default()
@@ -769,7 +775,8 @@ mod tests {
                 remains = ui
                     .input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
             },
-        );
+        )
+        .drop_without_applying_deltas();
         assert_eq!(action, DialogAction::None);
         assert!(remains);
     }
@@ -779,7 +786,7 @@ mod tests {
         let ctx = egui::Context::default();
         egui::Popup::open_id(&ctx, egui::Id::new("dialog-test-popup"));
         let mut action = DialogAction::None;
-        let _ = ctx.run_ui(
+        ctx.run_ui(
             egui::RawInput {
                 events: vec![escape_event()],
                 ..Default::default()
@@ -787,7 +794,8 @@ mod tests {
             |ui| {
                 action = dialog_keyboard_action(ui, DialogKeyboard::CLOSE_ONLY, true);
             },
-        );
+        )
+        .drop_without_applying_deltas();
         assert_eq!(action, DialogAction::None);
         assert!(!egui::Popup::is_any_open(&ctx));
     }
@@ -799,7 +807,7 @@ mod tests {
         let mut action = DialogAction::None;
         let mut popup_rendered = false;
         for frame in 0..3 {
-            let _ = ctx.run_ui(
+            ctx.run_ui(
                 egui::RawInput {
                     events: if frame == 2 {
                         vec![escape_event()]
@@ -824,7 +832,8 @@ mod tests {
                         action = dialog_keyboard_action(ui, DialogKeyboard::CLOSE_ONLY, true);
                     });
                 },
-            );
+            )
+            .drop_without_applying_deltas();
         }
         assert!(popup_rendered);
         assert!(!egui::Popup::is_any_open(&ctx));
@@ -837,7 +846,7 @@ mod tests {
         let mut background = DialogAction::None;
         let mut modal = DialogAction::None;
         for frame in 0..3 {
-            let _ = ctx.run_ui(
+            ctx.run_ui(
                 egui::RawInput {
                     events: if frame == 2 {
                         vec![escape_event()]
@@ -852,7 +861,8 @@ mod tests {
                         modal = dialog_keyboard_action(ui, DialogKeyboard::CLOSE_ONLY, true);
                     });
                 },
-            );
+            )
+            .drop_without_applying_deltas();
         }
         assert_eq!(background, DialogAction::None);
         assert_eq!(modal, DialogAction::Cancel);

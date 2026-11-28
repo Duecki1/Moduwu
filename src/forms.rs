@@ -217,7 +217,7 @@ mod tests {
         fn offered_control_width(width: f32) -> f32 {
             let ctx = egui::Context::default();
             let mut offered = 0.0;
-            let _ = ctx.run_ui(
+            ctx.run_ui(
                 egui::RawInput {
                     screen_rect: Some(egui::Rect::from_min_size(
                         egui::Pos2::ZERO,
@@ -232,7 +232,8 @@ mod tests {
                         ui.add_sized([control_width, CONTROL_HEIGHT], egui::Button::new("Value"));
                     });
                 },
-            );
+            )
+            .drop_without_applying_deltas();
             offered
         }
 

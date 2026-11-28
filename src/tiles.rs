@@ -414,9 +414,10 @@ mod tests {
             button.rect
         };
         click(&ctx, &mut show, |button| button.center());
-        let output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
             show(ui);
         });
+        output.textures_delta.clear();
         let title = painted_text_rect(&output.shapes, "Add sub-mask").expect("the title shows");
         assert!(title.bottom() <= tile.get().top());
         click(
