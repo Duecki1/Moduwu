@@ -1,7 +1,7 @@
 //! Built-in themes shared by applications using this design system.
 use egui::Color32;
 
-use crate::{Palette, Theme};
+use crate::{Palette, TextPalette, Theme};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Design {
@@ -57,102 +57,152 @@ impl Design {
     pub const fn palette(self) -> Palette {
         match self {
             Self::ObsidianBlue => Palette {
-                accent: Color32::from_rgb(79, 132, 185),
+                accent: Color32::from_rgb(68, 119, 171),
+                primary: Color32::from_rgb(68, 119, 171),
+                on_primary: Color32::WHITE,
                 accent_bright: Color32::from_rgb(126, 170, 213),
-                hyperlink: Color32::from_rgb(111, 162, 210),
-                border: Color32::from_rgb(48, 52, 60),
+                hyperlink: Color32::from_rgb(126, 170, 213),
+                border: Color32::from_rgb(52, 57, 66),
                 panel: Color32::from_rgb(24, 26, 31),
                 window: Color32::from_rgb(18, 20, 24),
                 faint: Color32::from_rgb(31, 34, 40),
                 extreme: Color32::from_rgb(12, 14, 17),
-                inactive: Color32::from_rgb(34, 37, 43),
-                inactive_stroke: Color32::from_rgb(58, 63, 72),
-                hovered: Color32::from_rgb(43, 47, 55),
-                hovered_stroke: Color32::from_rgb(79, 86, 98),
-                open: Color32::from_rgb(39, 43, 50),
-                open_stroke: Color32::from_rgb(69, 76, 88),
+                inactive: Color32::from_rgb(36, 39, 46),
+                inactive_stroke: Color32::from_rgb(78, 85, 98),
+                hovered: Color32::from_rgb(46, 50, 59),
+                hovered_stroke: Color32::from_rgb(98, 106, 121),
+                open: Color32::from_rgb(42, 46, 54),
+                open_stroke: Color32::from_rgb(88, 96, 110),
             },
             Self::ObsidianRed => Palette {
                 accent: Color32::from_rgb(166, 70, 86),
+                primary: Color32::from_rgb(166, 70, 86),
+                on_primary: Color32::WHITE,
                 accent_bright: Color32::from_rgb(211, 111, 125),
                 hyperlink: Color32::from_rgb(222, 125, 137),
-                border: Color32::from_rgb(55, 45, 49),
+                border: Color32::from_rgb(60, 49, 53),
                 panel: Color32::from_rgb(25, 22, 24),
                 window: Color32::from_rgb(18, 16, 18),
                 faint: Color32::from_rgb(34, 29, 31),
                 extreme: Color32::from_rgb(11, 10, 11),
-                inactive: Color32::from_rgb(39, 33, 35),
-                inactive_stroke: Color32::from_rgb(67, 52, 56),
-                hovered: Color32::from_rgb(49, 40, 43),
-                hovered_stroke: Color32::from_rgb(99, 69, 76),
-                open: Color32::from_rgb(44, 36, 39),
-                open_stroke: Color32::from_rgb(88, 61, 67),
+                inactive: Color32::from_rgb(40, 34, 36),
+                inactive_stroke: Color32::from_rgb(92, 72, 78),
+                hovered: Color32::from_rgb(52, 43, 46),
+                hovered_stroke: Color32::from_rgb(118, 88, 96),
+                open: Color32::from_rgb(46, 38, 41),
+                open_stroke: Color32::from_rgb(104, 78, 85),
             },
-            // Accent text is white in dark themes, so the accent stays mid-dark.
+            // Accent text is white in dark themes, so the accent stays
+            // mid-dark; a grey primary would read as disabled, so primary
+            // buttons take the strong neutral with dark text.
             Self::PlainGreyDark => Palette {
                 accent: Color32::from_gray(112),
-                accent_bright: Color32::from_gray(160),
-                hyperlink: Color32::from_gray(190),
-                border: Color32::from_gray(52),
+                primary: Color32::from_gray(236),
+                on_primary: Color32::from_gray(27),
+                accent_bright: Color32::from_gray(165),
+                hyperlink: Color32::from_gray(200),
+                border: Color32::from_gray(56),
                 panel: Color32::from_gray(27),
                 window: Color32::from_gray(20),
                 faint: Color32::from_gray(35),
                 extreme: Color32::from_gray(13),
-                inactive: Color32::from_gray(38),
-                inactive_stroke: Color32::from_gray(64),
-                hovered: Color32::from_gray(48),
-                hovered_stroke: Color32::from_gray(88),
-                open: Color32::from_gray(43),
-                open_stroke: Color32::from_gray(77),
+                inactive: Color32::from_gray(40),
+                inactive_stroke: Color32::from_gray(84),
+                hovered: Color32::from_gray(50),
+                hovered_stroke: Color32::from_gray(104),
+                open: Color32::from_gray(45),
+                open_stroke: Color32::from_gray(94),
             },
             Self::Porcelain => Palette {
-                accent: Color32::from_rgb(232, 132, 169),
-                accent_bright: Color32::from_rgb(242, 166, 194),
-                hyperlink: Color32::from_rgb(173, 36, 92),
-                border: Color32::from_rgb(205, 195, 199),
-                panel: Color32::from_rgb(247, 243, 244),
-                window: Color32::from_rgb(255, 251, 252),
-                faint: Color32::from_rgb(241, 235, 237),
-                extreme: Color32::from_rgb(225, 216, 219),
-                inactive: Color32::from_rgb(237, 229, 232),
-                inactive_stroke: Color32::from_rgb(196, 183, 188),
-                hovered: Color32::from_rgb(230, 218, 223),
-                hovered_stroke: Color32::from_rgb(176, 157, 165),
-                open: Color32::from_rgb(226, 213, 218),
-                open_stroke: Color32::from_rgb(168, 149, 157),
+                accent: Color32::from_rgb(216, 46, 109),
+                primary: Color32::from_rgb(216, 46, 109),
+                on_primary: Color32::WHITE,
+                accent_bright: Color32::from_rgb(240, 128, 168),
+                hyperlink: Color32::from_rgb(176, 30, 88),
+                border: Color32::from_rgb(214, 204, 208),
+                panel: Color32::from_rgb(248, 245, 246),
+                window: Color32::from_rgb(255, 252, 253),
+                faint: Color32::from_rgb(241, 236, 238),
+                extreme: Color32::from_rgb(232, 224, 227),
+                inactive: Color32::from_rgb(240, 234, 236),
+                inactive_stroke: Color32::from_rgb(160, 142, 150),
+                hovered: Color32::from_rgb(232, 222, 226),
+                hovered_stroke: Color32::from_rgb(140, 120, 129),
+                open: Color32::from_rgb(226, 214, 219),
+                open_stroke: Color32::from_rgb(130, 110, 119),
             },
             Self::DaylightBlue => Palette {
-                accent: Color32::from_rgb(116, 170, 242),
-                accent_bright: Color32::from_rgb(151, 195, 250),
-                hyperlink: Color32::from_rgb(28, 91, 193),
-                border: Color32::from_rgb(190, 199, 211),
-                panel: Color32::from_rgb(243, 247, 252),
-                window: Color32::from_rgb(251, 253, 255),
-                faint: Color32::from_rgb(235, 241, 248),
-                extreme: Color32::from_rgb(216, 225, 236),
-                inactive: Color32::from_rgb(229, 236, 245),
-                inactive_stroke: Color32::from_rgb(178, 190, 205),
-                hovered: Color32::from_rgb(217, 227, 239),
-                hovered_stroke: Color32::from_rgb(151, 170, 193),
-                open: Color32::from_rgb(211, 223, 237),
-                open_stroke: Color32::from_rgb(143, 163, 187),
+                accent: Color32::from_rgb(22, 112, 232),
+                primary: Color32::from_rgb(22, 112, 232),
+                on_primary: Color32::WHITE,
+                accent_bright: Color32::from_rgb(110, 166, 240),
+                hyperlink: Color32::from_rgb(18, 90, 190),
+                border: Color32::from_rgb(206, 214, 225),
+                panel: Color32::from_rgb(244, 247, 251),
+                window: Color32::from_rgb(252, 253, 255),
+                faint: Color32::from_rgb(236, 241, 247),
+                extreme: Color32::from_rgb(225, 232, 241),
+                inactive: Color32::from_rgb(235, 240, 247),
+                inactive_stroke: Color32::from_rgb(140, 155, 176),
+                hovered: Color32::from_rgb(224, 232, 242),
+                hovered_stroke: Color32::from_rgb(120, 136, 160),
+                open: Color32::from_rgb(216, 226, 239),
+                open_stroke: Color32::from_rgb(110, 128, 152),
             },
-            // Accent text is near-black in light themes, so the accent stays mid-light.
+            // Accent text is near-black in light themes, so the accent stays
+            // mid-light; primary buttons take the strong neutral with white text.
             Self::PlainGreyLight => Palette {
-                accent: Color32::from_gray(170),
-                accent_bright: Color32::from_gray(198),
+                accent: Color32::from_gray(116),
+                primary: Color32::from_gray(30),
+                on_primary: Color32::WHITE,
+                accent_bright: Color32::from_gray(170),
                 hyperlink: Color32::from_gray(40),
-                border: Color32::from_gray(196),
-                panel: Color32::from_gray(241),
-                window: Color32::from_gray(250),
-                faint: Color32::from_gray(234),
-                extreme: Color32::from_gray(218),
-                inactive: Color32::from_gray(230),
-                inactive_stroke: Color32::from_gray(184),
-                hovered: Color32::from_gray(219),
-                hovered_stroke: Color32::from_gray(160),
-                open: Color32::from_gray(213),
-                open_stroke: Color32::from_gray(152),
+                border: Color32::from_gray(208),
+                panel: Color32::from_gray(242),
+                window: Color32::from_gray(251),
+                faint: Color32::from_gray(235),
+                extreme: Color32::from_gray(226),
+                inactive: Color32::from_gray(234),
+                inactive_stroke: Color32::from_gray(150),
+                hovered: Color32::from_gray(224),
+                hovered_stroke: Color32::from_gray(130),
+                open: Color32::from_gray(218),
+                open_stroke: Color32::from_gray(120),
+            },
+        }
+    }
+
+    pub const fn text_palette(self) -> TextPalette {
+        match self {
+            Self::ObsidianBlue => TextPalette {
+                strong: Color32::from_rgb(244, 246, 250),
+                normal: Color32::from_rgb(214, 219, 227),
+                weak: Color32::from_rgb(150, 157, 168),
+            },
+            Self::ObsidianRed => TextPalette {
+                strong: Color32::from_rgb(250, 244, 246),
+                normal: Color32::from_rgb(226, 214, 218),
+                weak: Color32::from_rgb(166, 150, 156),
+            },
+            Self::PlainGreyDark => TextPalette {
+                strong: Color32::from_gray(246),
+                normal: Color32::from_gray(218),
+                weak: Color32::from_gray(158),
+            },
+            Self::Porcelain => TextPalette {
+                strong: Color32::from_rgb(28, 20, 24),
+                normal: Color32::from_rgb(52, 42, 47),
+                weak: Color32::from_rgb(104, 90, 97),
+            },
+            Self::DaylightBlue => TextPalette {
+                strong: Color32::from_rgb(16, 24, 36),
+                normal: Color32::from_rgb(38, 48, 64),
+                weak: Color32::from_rgb(86, 98, 116),
+            },
+            Self::PlainGreyLight => TextPalette {
+                strong: Color32::from_gray(20),
+                normal: Color32::from_gray(44),
+                weak: Color32::from_gray(98),
             },
         }
     }
@@ -164,6 +214,7 @@ impl Design {
         } else {
             Theme::light(palette)
         }
+        .with_text(self.text_palette())
     }
 }
 
@@ -181,7 +232,40 @@ mod tests {
             assert_eq!(style.visuals.dark_mode, design.is_dark());
             assert_eq!(style.visuals.panel_fill, palette.panel);
             assert_eq!(style.visuals.window_fill, palette.window);
-            assert_eq!(style.visuals.widgets.active.bg_fill, palette.accent);
+            assert_eq!(style.visuals.selection.bg_fill, palette.accent);
+        }
+    }
+
+    /// WCAG contrast of two sRGB colours.
+    fn contrast(a: Color32, b: Color32) -> f32 {
+        let luminance = |color: Color32| {
+            let [r, g, b, _] = color.to_normalized_gamma_f32();
+            let linear = |c: f32| {
+                if c <= 0.040_45 {
+                    c / 12.92
+                } else {
+                    ((c + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+        };
+        let (a, b) = (luminance(a), luminance(b));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    #[test]
+    fn primary_text_keeps_its_contrast_in_every_enabled_state() {
+        let ctx = egui::Context::default();
+        for design in Design::ALL {
+            design.theme().apply(&ctx);
+            let colors = crate::theme::PrimaryColors::of(&ctx);
+            for (hovered, pressed) in [(false, false), (true, false), (true, true)] {
+                let ratio = contrast(colors.fill(hovered, pressed), colors.text);
+                assert!(
+                    ratio >= 4.6,
+                    "{design:?} hovered {hovered} pressed {pressed}: {ratio}"
+                );
+            }
         }
     }
 
@@ -193,6 +277,8 @@ mod tests {
             let p = design.palette();
             for color in [
                 p.accent,
+                p.primary,
+                p.on_primary,
                 p.accent_bright,
                 p.hyperlink,
                 p.border,

@@ -14,7 +14,8 @@ use egui::{
     WidgetText,
 };
 
-use crate::buttons::ghost_icon_button;
+use crate::buttons::close_button;
+use crate::icons::{paint_icon, Glyph, Icon};
 use crate::keyboard::unobscured_content_rect;
 use crate::metrics::{control_height, Metrics, SPACE_SM};
 use crate::modal_dialog::{backdrop_color, sheet_frame, SHEET_MAX_HEIGHT_FRACTION};
@@ -25,12 +26,16 @@ const ROW_HEIGHT: f32 = 48.0;
 /// From a row's edges to its icon and to its trailing chevron or switch. A
 /// sheet insets its contents by as much, and rows reach out over the inset,
 /// so headings, chips and other controls line up with the rows' icons.
-const ROW_PADDING: f32 = 12.0;
+const ROW_PADDING: f32 = 10.0;
 /// The column at the start of a row that holds its icon.
-const ICON_COLUMN: f32 = 40.0;
+const ICON_COLUMN: f32 = 36.0;
 const ICON_SIZE: f32 = 20.0;
-/// Half the height of the chevrons on submenu and back rows.
-const CHEVRON_EXTENT: f32 = 5.0;
+/// Size of a row's label, in points.
+const ROW_TEXT_SIZE: f32 = 15.0;
+/// Size of a sheet's title, in points.
+const SHEET_TITLE_SIZE: f32 = 16.0;
+/// Size of the chevron on a submenu row.
+const CHEVRON_EDGE: f32 = 14.0;
 /// The edge of the check mark on a selected choice.
 const CHECK_EDGE: f32 = 16.0;
 /// Sheets are no wider than this, so they stay compact on tablets.
@@ -51,6 +56,12 @@ fn page_shown_id() -> Id {
     sheet_id().with("page-shown")
 }
 
+/// The title `page`'s contents gave with [`title`] as they were last added,
+/// which its fixed header shows.
+fn header_id(page: Id) -> Id {
+    sheet_id().with(("header", page))
+}
+
 /// The open sheet.
 #[derive(Clone, Debug)]
 struct Sheet {
@@ -60,6 +71,9 @@ struct Sheet {
     pages: Vec<Id>,
     /// The frame the sheet was last shown in.
     shown_frame: u64,
+    /// When it opened, in input time. The press that opened it began
+    /// earlier; only a later one acts on its rows.
+    opened_at: f64,
 }
 
 /// Marks the `Ui`s a sheet's contents are added to, so that rows lay
@@ -113,8 +127,24 @@ pub(crate) fn open(ctx: &Context, menu: Id) {
             menu,
             pages: Vec::new(),
             shown_frame: ctx.cumulative_frame_nr(),
+            opened_at: ctx.input(|input| input.time),
         },
     );
+}
+
+/// Whether the pointer's press began after the open sheet opened. The tap
+/// that opens a sheet is still in the input on the frame it appears, and its
+/// position may fall on the sheet's rows; that press must not count as a
+/// tap on them.
+pub(crate) fn pressed_since_open(ctx: &Context) -> bool {
+    current(ctx).is_some_and(|sheet| {
+        ctx.input(|input| {
+            input
+                .pointer
+                .press_start_time()
+                .is_some_and(|start| start > sheet.opened_at)
+        })
+    })
 }
 
 /// Whether a menu is open as a sheet, which only touch layouts show. The
@@ -267,13 +297,17 @@ fn show_page<R>(
 ) -> (R, Outcome) {
     let viewport = unobscured_content_rect(ctx);
     let style = ctx.global_style();
-    let mut frame = sheet_frame(&style);
+    let mut frame = sheet_frame(&style, Metrics::of(ctx));
     if let Some(fill) = tag.fill {
         frame = frame.fill(fill);
     }
     let chrome = frame.total_margin().sum();
     let inner_width = (viewport.width().min(MAX_WIDTH) - chrome.x).max(1.0);
     let max_height = viewport.height() * SHEET_MAX_HEIGHT_FRACTION - chrome.y;
+    // The contents name their page while they are added, below the header
+    // that shows the name: the header shows the name given the frame before.
+    let header_key = header_id(tag.page);
+    let header = ctx.data_mut(|data| data.remove_temp::<String>(header_key));
     let modal = egui::Modal::new(area_id())
         .area(
             egui::Modal::default_area(area_id())
@@ -287,10 +321,15 @@ fn show_page<R>(
             ui.scope_builder(tagged(tag), |ui| {
                 let inset =
                     egui::Frame::NONE.inner_margin(egui::Margin::symmetric(ROW_PADDING as i8, 0));
+                let top = ui.cursor().top();
                 let back = title
                     .is_some_and(|title| inset.show(ui, |ui| back_row(ui, title)).inner.clicked());
-                let rows_height =
-                    (max_height - if title.is_some() { ROW_HEIGHT } else { 0.0 }).max(ROW_HEIGHT);
+                // A submenu's page has its back row in place of the header.
+                let close = title.is_none()
+                    && header.as_deref().is_some_and(|header| {
+                        inset.show(ui, |ui| header_row(ui, header)).inner.clicked()
+                    });
+                let rows_height = (max_height - (ui.cursor().top() - top)).max(ROW_HEIGHT);
                 // The minimum lets the rows grow past the sheet's height in
                 // the previous frame, which caps the space egui offers: the
                 // sheet fits its rows, up to `rows_height`, on every page.
@@ -299,15 +338,23 @@ fn show_page<R>(
                     .max_height(rows_height)
                     .min_scrolled_height(rows_height)
                     .auto_shrink([false, true])
-                    .show(ui, |ui| inset.show(ui, add_contents).inner)
+                    .show(ui, |ui| {
+                        // Rows are a plain list: a divider between groups
+                        // is only a little space.
+                        ui.visuals_mut().widgets.noninteractive.bg_stroke = egui::Stroke::NONE;
+                        inset.show(ui, add_contents).inner
+                    })
                     .inner;
-                (inner, back)
+                (inner, back, close)
             })
             .inner
         });
-    let (inner, back) = modal.inner;
+    if ctx.data(|data| data.get_temp::<String>(header_key)) != header {
+        ctx.request_repaint();
+    }
+    let (inner, back, close) = modal.inner;
     let escape = || ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape));
-    let outcome = if modal.backdrop_response.clicked() || modal.response.should_close() {
+    let outcome = if close || modal.backdrop_response.clicked() || modal.response.should_close() {
         Outcome::Close
     } else if back || (modal.is_top_modal && !modal.any_popup_open && escape()) {
         Outcome::Back
@@ -321,7 +368,7 @@ fn show_page<R>(
 fn back_row(ui: &mut Ui, title: &str) -> Response {
     let response = Row {
         label: RichText::new(title).strong().into(),
-        icon: None,
+        icon: Some(Icon::CaretLeft.into()),
         icon_column: true,
         value: None,
         destructive: false,
@@ -330,37 +377,37 @@ fn back_row(ui: &mut Ui, title: &str) -> Response {
     .show(ui);
     let enabled = ui.is_enabled();
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, "Back"));
-    let center = egui::pos2(
-        response.rect.left() + ROW_PADDING + ICON_SIZE * 0.5,
-        response.rect.center().y,
-    );
-    paint_chevron(ui, center, -1.0, ui.visuals().text_color());
     ui.separator();
     response
 }
 
-/// The title above a sheet's contents, styled as a dialog's header, with a
-/// close button at its end when `close_button` is set.
-pub(crate) fn title(ui: &mut Ui, title: &str, close_button: bool) {
+/// Names the sheet page whose contents `ui` adds: its fixed header shows
+/// `title` and a close button above the rows, which scroll below it.
+pub(crate) fn title(ui: &Ui, title: &str) {
+    if let Some(tag) = tag(ui) {
+        ui.ctx()
+            .data_mut(|data| data.insert_temp(header_id(tag.page), title.to_owned()));
+    }
+}
+
+/// A sheet's fixed header: `title`, styled as a dialog's, and a close
+/// button at its end. Returns the close button's response.
+fn header_row(ui: &mut Ui, title: &str) -> Response {
     let metrics = Metrics::of(ui.ctx());
     let height = metrics.control_height;
     ui.allocate_ui_with_layout(
         egui::vec2(ui.available_width().max(1.0), height),
         Layout::right_to_left(Align::Center),
         |ui| {
-            if close_button
-                && ghost_icon_button(ui, "×", egui::Vec2::splat(height), "Close").clicked()
-            {
-                ui.close();
-            }
+            let close = close_button(ui, height);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                let title = RichText::new(title)
-                    .strong()
-                    .size(metrics.panel_title_text_size);
+                let title = RichText::new(title).strong().size(SHEET_TITLE_SIZE);
                 ui.add(egui::Label::new(title).truncate());
             });
+            close
         },
-    );
+    )
+    .inner
 }
 
 /// What a row shows at its end.
@@ -377,7 +424,7 @@ pub(crate) enum Trailing<'v> {
 /// A tall row of a sheet. The caller reports its accessibility information.
 pub(crate) struct Row<'a, 'v> {
     pub(crate) label: WidgetText,
-    pub(crate) icon: Option<&'a str>,
+    pub(crate) icon: Option<Glyph<'a>>,
     /// Keeps the icon column without an icon, so that the label lines up
     /// with the rows around it that have one.
     pub(crate) icon_column: bool,
@@ -403,7 +450,7 @@ impl Row<'_, '_> {
         let label_left = ROW_PADDING + if icon_column { ICON_COLUMN } else { 0.0 };
         let trailing_width = match trailing {
             Trailing::Nothing => 0.0,
-            Trailing::Chevron => CHEVRON_EXTENT + SPACE_SM,
+            Trailing::Chevron => CHEVRON_EDGE + SPACE_SM,
             Trailing::Check(_) => CHECK_EDGE + SPACE_SM,
             Trailing::Switch(_) => track.x + SPACE_SM,
         };
@@ -424,7 +471,7 @@ impl Row<'_, '_> {
             ui,
             Some(TextWrapMode::Truncate),
             (text_room - value_width).max(1.0),
-            egui::TextStyle::Button,
+            FontId::proportional(ROW_TEXT_SIZE),
         );
         // Rows reach over the sheet's inset and into the spacing around them,
         // so that neighbouring rows meet like a list's while other contents
@@ -471,11 +518,10 @@ impl Row<'_, '_> {
             visuals.text_color()
         };
         if let Some(icon) = icon {
-            painter.text(
+            icon.paint(
+                painter,
                 egui::pos2(rect.left() + ROW_PADDING + ICON_SIZE * 0.5, rect.center().y),
-                Align2::CENTER_CENTER,
-                icon,
-                FontId::proportional(ICON_SIZE),
+                ICON_SIZE,
                 color,
             );
         }
@@ -496,8 +542,13 @@ impl Row<'_, '_> {
         match mark {
             Mark::Nothing | Mark::Check(false) => {}
             Mark::Chevron => {
-                let center = egui::pos2(trailing_right - CHEVRON_EXTENT * 0.5, center_y);
-                paint_chevron(ui, center, 1.0, ui.visuals().weak_text_color());
+                let center = egui::pos2(trailing_right - CHEVRON_EDGE * 0.5, center_y);
+                Glyph::from(Icon::CaretRight).paint(
+                    painter,
+                    center,
+                    CHEVRON_EDGE,
+                    ui.visuals().weak_text_color(),
+                );
             }
             Mark::Check(true) => {
                 let check = egui::Rect::from_center_size(
@@ -528,30 +579,5 @@ enum Mark {
 
 /// A check mark filling `rect`.
 pub(crate) fn paint_check(ui: &Ui, rect: egui::Rect, color: Color32) {
-    let point = |x: f32, y: f32| {
-        egui::pos2(
-            egui::lerp(rect.left()..=rect.right(), x),
-            egui::lerp(rect.top()..=rect.bottom(), y),
-        )
-    };
-    ui.painter().add(egui::Shape::line(
-        vec![point(0.15, 0.55), point(0.4, 0.8), point(0.85, 0.25)],
-        Stroke::new(2.0, color),
-    ));
-}
-
-/// A chevron centred on `center`, pointing right for a `direction` of 1 and
-/// left for -1.
-fn paint_chevron(ui: &Ui, center: egui::Pos2, direction: f32, color: Color32) {
-    let half = CHEVRON_EXTENT;
-    let tip = center + egui::vec2(direction * half * 0.5, 0.0);
-    let back = center - egui::vec2(direction * half * 0.5, 0.0);
-    ui.painter().add(egui::Shape::line(
-        vec![
-            back - egui::vec2(0.0, half),
-            tip,
-            back + egui::vec2(0.0, half),
-        ],
-        Stroke::new(1.5, color),
-    ));
+    paint_icon(ui.painter(), rect, Icon::Check, color);
 }

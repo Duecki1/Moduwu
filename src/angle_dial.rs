@@ -78,44 +78,61 @@ impl<'a> AngleDial<'a> {
         let mut changed = false;
         ui.push_id(self.label, |ui| {
             let width = ui.available_width().max(1.0);
+            let height = dial_row_height(ui.ctx());
             ui.allocate_ui_with_layout(
-                egui::vec2(width, metrics.header_height),
-                Layout::left_to_right(Align::Center),
+                egui::vec2(width, height),
+                Layout::right_to_left(Align::Center),
                 |ui| {
-                    let label = ui.add(egui::Label::new(self.label).sense(Sense::click()));
-                    if double_tapped(&label) {
+                    let (field, field_changed) = value_field(
+                        ui,
+                        self.label,
+                        value,
+                        min..=max,
+                        crate::slider::ValueStyle {
+                            decimals,
+                            step: f64::from(self.step),
+                            reset_value: Some(f64::from(reset_value)),
+                            suffix: "°",
+                        },
+                        metrics,
+                        height,
+                    );
+                    changed |= field_changed;
+                    if double_tapped(&field) {
                         changed |= set_reset_value(value, f64::from(reset_value));
                     }
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        let (field, field_changed) = value_field(
-                            ui,
-                            self.label,
-                            value,
-                            min..=max,
-                            decimals,
-                            f64::from(self.step),
-                            metrics,
+                    let options = DialOptions {
+                        label: self.label,
+                        min,
+                        max,
+                        step: self.step,
+                        decimals,
+                        reset_value,
+                        edge: height,
+                    };
+                    changed |= dial(ui, value, &options).changed();
+                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                        let label = ui.add(
+                            egui::Label::new(self.label)
+                                .truncate()
+                                .sense(Sense::click()),
                         );
-                        changed |= field_changed;
-                        if double_tapped(&field) {
+                        if double_tapped(&label) {
                             changed |= set_reset_value(value, f64::from(reset_value));
                         }
-                        let options = DialOptions {
-                            label: self.label,
-                            min,
-                            max,
-                            step: self.step,
-                            decimals,
-                            reset_value,
-                            edge: metrics.header_height,
-                        };
-                        changed |= dial(ui, value, &options).changed();
                     });
                 },
             );
-            ui.add_space(metrics.row_bottom_space);
         });
         changed
+    }
+}
+
+fn dial_row_height(ctx: &egui::Context) -> f32 {
+    if crate::Metrics::of(ctx).touch_layout {
+        48.0
+    } else {
+        40.0
     }
 }
 
@@ -262,18 +279,16 @@ fn dial(ui: &mut Ui, value: &mut f32, options: &DialOptions<'_>) -> egui::Respon
     let metrics = SliderMetrics::of(ui.ctx());
     let painter = ui.painter();
     let knob_radius = (metrics.handle_radius - 2.0).max(3.0);
-    let radius = options.edge * 0.5 - knob_radius;
+    let radius = options.edge * 0.34;
+    painter.circle_filled(center, radius, ui.visuals().faint_bg_color);
     painter.circle_stroke(
         center,
         radius,
-        Stroke::new(
-            metrics.track_height * 0.5,
-            ui.visuals().widgets.noninteractive.bg_stroke.color,
-        ),
+        Stroke::new(1.0, ui.style().interact(&response).bg_stroke.color),
     );
     let knob = center + egui::Vec2::angled(value.to_radians()) * radius;
     let accent = if enabled {
-        ui.visuals().selection.bg_fill
+        crate::selection_outline(ui.visuals())
     } else {
         interaction.foreground
     };
@@ -358,9 +373,10 @@ mod tests {
             // The dial sits immediately left of the right-aligned value field.
             let metrics = SliderMetrics::CURRENT;
             let item_gap = egui::Style::default().spacing.item_spacing.x;
+            let half_height = dial_row_height(&self.ctx) * 0.5;
             pos2(
-                400.0 - metrics.value_field_width - item_gap - metrics.header_height * 0.5,
-                metrics.header_height * 0.5,
+                400.0 - metrics.value_field_width - item_gap - half_height,
+                half_height,
             )
         }
     }

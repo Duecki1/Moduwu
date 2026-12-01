@@ -5,8 +5,8 @@ use egui::{
 
 use crate::forms::strong_with_help;
 use crate::metrics::{
-    control_height, Metrics, CARD_RADIUS, PANEL_TITLE_HEIGHT, PANEL_TITLE_TEXT_SIZE, SPACE_SM,
-    SPACE_XS, TOOLBAR_ICON_EDGE,
+    control_height, Metrics, PANEL_TITLE_HEIGHT, PANEL_TITLE_TEXT_SIZE, SPACE_SM, SPACE_XS,
+    TOOLBAR_ICON_EDGE,
 };
 use crate::responsive::content_margin;
 
@@ -55,21 +55,72 @@ pub fn panel_title(ui: &mut Ui, title: impl Into<RichText>) -> InnerResponse<Res
     })
 }
 
+/// The frame of a window's top bar. Where the panels below it are inset
+/// [`surface_frame`]s ([`Metrics::card_gap`] above 0: pointer layouts and
+/// [`Metrics::tablet`]) the bar sits on the window colour, like the tool
+/// rail; a phone's flat layout gives it the panel colour and a divider.
+/// Framed so, the bar is [`toolbar_frame_height`] tall.
 pub fn toolbar_frame(ui: &Ui) -> Frame {
-    let compact = Metrics::of(ui.ctx()).density.is_compact();
-    let stroke = if cfg!(target_os = "android") {
-        Stroke::new(1.0, ui.visuals().widgets.noninteractive.bg_stroke.color)
+    let metrics = Metrics::of(ui.ctx());
+    let compact = metrics.density.is_compact();
+    let inset = metrics.card_gap > 0.0;
+    let (fill, stroke) = if inset {
+        (ui.visuals().window_fill, Stroke::NONE)
     } else {
-        Stroke::NONE
+        (
+            ui.visuals().panel_fill,
+            Stroke::new(1.0, ui.visuals().widgets.noninteractive.bg_stroke.color),
+        )
     };
+    // Pointer layouts centre 34 pt icon buttons (30 at compact density) in
+    // a 48 pt bar (40 at compact density); a tablet's 48 pt touch targets
+    // fill its 48 pt bar.
     Frame::new()
-        .fill(ui.visuals().panel_fill)
+        .fill(fill)
         .inner_margin(Margin::symmetric(
             if compact { 10 } else { 12 },
-            if compact { 4 } else { 6 },
+            match (metrics.touch_layout, inset, compact) {
+                (true, true, _) => 0,
+                (true, false, true) => 4,
+                (true, false, false) => 8,
+                (false, _, true) => 5,
+                (false, _, false) => 7,
+            },
         ))
         .stroke(stroke)
         .corner_radius(0.0)
+}
+
+/// Height of a top bar framed by [`toolbar_frame`] beside inset surfaces:
+/// 48 pt, 40 pt at compact density with a pointer, and 48 pt at every
+/// density on touch, the height of its touch targets.
+pub fn toolbar_frame_height(metrics: Metrics) -> f32 {
+    if metrics.density.is_compact() && !metrics.touch_layout {
+        40.0
+    } else {
+        48.0
+    }
+}
+
+/// The frame of a bar that sits directly on the window colour beside inset
+/// surfaces, such as a pointer layout's tool rail.
+pub fn window_frame(ui: &Ui) -> Frame {
+    Frame::new()
+        .fill(ui.visuals().window_fill)
+        .inner_margin(Margin::ZERO)
+        .stroke(Stroke::NONE)
+}
+
+/// A surface inset in the window: `fill` with the surface corner radius
+/// ([`Metrics::card_radius`]: 16, 12 or 20 points for comfortable, compact
+/// and touch layouts) and no border. Callers set its outer margin to the
+/// surface gap ([`Metrics::card_gap`]) on the sides that face other
+/// surfaces or the window edge, and its inner margin to suit the content.
+pub fn surface_frame(ui: &Ui, fill: Color32) -> Frame {
+    Frame::new()
+        .fill(fill)
+        .corner_radius(Metrics::of(ui.ctx()).card_radius)
+        .stroke(Stroke::NONE)
 }
 
 pub fn panel_frame(ui: &Ui) -> Frame {
@@ -96,7 +147,7 @@ pub fn card_frame(ui: &Ui) -> Frame {
     Frame::new()
         .fill(ui.visuals().faint_bg_color)
         .inner_margin(Margin::symmetric(horizontal_margin, vertical_margin))
-        .corner_radius(CARD_RADIUS)
+        .corner_radius(Metrics::of(ui.ctx()).card_radius)
         .stroke(Stroke::new(
             1.0,
             ui.visuals().widgets.noninteractive.bg_stroke.color,
@@ -151,7 +202,7 @@ fn card_header_frame(ui: &Ui, fill: Color32) -> Frame {
     Frame::new()
         .fill(fill)
         .inner_margin(Margin::symmetric(horizontal_margin, vertical_margin))
-        .corner_radius(CARD_RADIUS)
+        .corner_radius(Metrics::of(ui.ctx()).card_radius)
         .stroke(Stroke::new(
             1.0,
             ui.visuals().widgets.noninteractive.bg_stroke.color,
@@ -202,12 +253,13 @@ pub fn progress_card_header<R>(
             rect.min,
             egui::pos2(rect.left() + rect.width() * fraction, rect.bottom()),
         );
-        let radius = if fraction >= 1.0 { CARD_RADIUS } else { 0.0 };
+        let card_radius = frame.corner_radius.nw;
+        let radius = if fraction >= 1.0 { card_radius } else { 0 };
         let corners = egui::CornerRadius {
-            nw: CARD_RADIUS as u8,
-            ne: radius as u8,
-            sw: CARD_RADIUS as u8,
-            se: radius as u8,
+            nw: card_radius,
+            ne: radius,
+            sw: card_radius,
+            se: radius,
         };
         ui.painter().set(
             fill_index,
@@ -230,27 +282,58 @@ pub fn progress_card_header<R>(
     InnerResponse::new(inner, response)
 }
 
+/// A flat section titled `title` ([`crate::flat_section`]): no frame, a
+/// divider below.
 pub fn section_card<R>(
     ui: &mut Ui,
     title: impl Into<RichText>,
     add_contents: impl FnOnce(&mut Ui) -> R,
 ) -> InnerResponse<R> {
-    content_card(ui, |ui| {
-        ui.strong(title);
+    crate::flat_section(ui, |ui| {
+        section_heading_row(ui, |ui| {
+            let size = crate::section_title_size(Metrics::of(ui.ctx()));
+            ui.label(title.into().strong().size(size));
+        });
         add_contents(ui)
     })
 }
 
+/// [`section_card`] whose title carries `help` in a tooltip.
 pub fn section_card_with_help<R>(
     ui: &mut Ui,
     title: impl Into<RichText>,
     help: &str,
     add_contents: impl FnOnce(&mut Ui) -> R,
 ) -> InnerResponse<R> {
-    content_card(ui, |ui| {
-        strong_with_help(ui, title, help);
+    crate::flat_section(ui, |ui| {
+        section_heading_row(ui, |ui| {
+            let size = crate::section_title_size(Metrics::of(ui.ctx()));
+            strong_with_help(ui, title.into().size(size), help);
+        });
         add_contents(ui)
     })
+}
+
+/// The heading of a group of controls without a section around it: its
+/// title, strong at [`crate::section_title_size`], in a row
+/// [`crate::section_heading_height`] tall. Controls follow directly below.
+pub fn section_heading(ui: &mut Ui, title: impl Into<RichText>) -> Response {
+    let title = title.into();
+    section_heading_row(ui, |ui| {
+        let size = crate::section_title_size(Metrics::of(ui.ctx()));
+        ui.label(title.strong().size(size))
+    })
+}
+
+/// A heading row [`crate::section_heading_height`] tall.
+fn section_heading_row<R>(ui: &mut Ui, add_title: impl FnOnce(&mut Ui) -> R) -> R {
+    let height = crate::section_heading_height(Metrics::of(ui.ctx()));
+    ui.allocate_ui_with_layout(
+        egui::vec2(ui.available_width(), height),
+        egui::Layout::left_to_right(egui::Align::Center),
+        add_title,
+    )
+    .inner
 }
 
 pub fn section_separator(ui: &mut Ui) -> Response {

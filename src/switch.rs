@@ -4,11 +4,12 @@ use egui::{self, Color32, Response, Sense, Stroke, StrokeKind, TextWrapMode, Ui,
 
 use crate::metrics::{control_height, SPACE_SM};
 
-/// The switch track for a row of `row_height`: about half the row high and
-/// 1.8 times as wide, so 18 × 32 px on desktop and 22 × 40 px on Android.
+/// The switch track for a row of `row_height`: half the row high and 1.75
+/// to 1.8 times as wide, so a small 16 × 28 pt switch on desktop and
+/// 20 × 36 pt on touch layouts, whose row keeps the touch target.
 pub(crate) fn track_size(row_height: f32) -> Vec2 {
-    let height = (row_height * 0.56).round();
-    egui::vec2((height * 1.8).round(), height)
+    let height = (row_height * 0.5).round();
+    egui::vec2((height * 1.75 / 2.0).ceil() * 2.0, height)
 }
 
 /// Gap between the knob and the track edge.
@@ -41,7 +42,10 @@ pub fn toggle_switch(ui: &mut Ui, value: &mut bool, label: impl Into<String>) ->
     let label = label.into();
     let height = control_height(ui);
     let track = track_size(height);
-    let (rect, mut response) = ui.allocate_exact_size(egui::vec2(track.x, height), Sense::click());
+    // A row shorter than a control, such as a compact section header, keeps
+    // its height: the switch fits it.
+    let row = ui.spacing().interact_size.y.clamp(track.y, height);
+    let (rect, mut response) = ui.allocate_exact_size(egui::vec2(track.x, row), Sense::click());
     if response.clicked() {
         *value = !*value;
         response.mark_changed();
@@ -72,12 +76,14 @@ fn switch_row(ui: &mut Ui, value: &mut bool, label: egui::WidgetText, fill: bool
     } else {
         f32::INFINITY
     };
-    let galley = label.into_galley(
-        ui,
-        Some(TextWrapMode::Truncate),
-        max_text_width,
-        egui::TextStyle::Button,
-    );
+    // A row's label is body text like every other row label of a form; an
+    // inline switch keeps the button text of the controls beside it.
+    let style = if fill {
+        egui::TextStyle::Body
+    } else {
+        egui::TextStyle::Button
+    };
+    let galley = label.into_galley(ui, Some(TextWrapMode::Truncate), max_text_width, style);
     let width = if fill {
         available
     } else {
@@ -119,26 +125,28 @@ pub(crate) fn paint_switch(ui: &Ui, response: &Response, track_rect: egui::Rect,
     let visuals = ui.visuals();
     let track = track_rect.size();
     let on = ui.ctx().animate_bool_responsive(response.id, checked);
-    let idle = if response.hovered() || response.has_focus() {
-        &visuals.widgets.hovered
-    } else {
-        &visuals.widgets.inactive
-    };
-    let fill = lerp_color(idle.bg_fill, visuals.selection.bg_fill, on);
-    let stroke = Stroke::new(
-        1.0,
-        lerp_color(
-            idle.bg_stroke.color,
-            visuals.widgets.active.bg_stroke.color,
-            on,
-        ),
+    let hovered = response.hovered() || response.has_focus();
+    // Off: an outline and knob in the track colour, filled only on hover.
+    // On: the strong neutral, never the accent, with a knob in the panel
+    // colour.
+    let strong = visuals.strong_text_color();
+    let outline = visuals.panel_fill.lerp_to_gamma(
+        visuals.text_color(),
+        if visuals.dark_mode { 0.42 } else { 0.55 },
     );
+    let off_fill = if hovered {
+        visuals.widgets.hovered.weak_bg_fill
+    } else {
+        Color32::TRANSPARENT
+    };
+    let fill = lerp_color(off_fill, strong, on);
+    let stroke = Stroke::new(1.2, lerp_color(outline, strong, on));
     let knob_radius = track.y * 0.5 - KNOB_INSET;
     let knob_x = egui::lerp(
         (track_rect.left() + track.y * 0.5)..=(track_rect.right() - track.y * 0.5),
         on,
     );
-    let knob = lerp_color(idle.fg_stroke.color, Color32::WHITE, on);
+    let knob = lerp_color(outline, visuals.panel_fill, on);
     // The same focus ring as a segmented control's segments.
     let focus = response
         .has_focus()

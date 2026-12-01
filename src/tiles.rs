@@ -4,8 +4,9 @@
 use egui::{self, Color32, Response, RichText, Sense, StrokeKind, TextWrapMode, Ui, Widget};
 
 use crate::buttons::interaction_visuals;
+use crate::icons::Glyph;
 use crate::menu_sheet;
-use crate::metrics::{Metrics, CARD_RADIUS, CONTROL_HEIGHT, SPACE_XS, SPACE_XXS};
+use crate::metrics::{Metrics, CONTROL_HEIGHT, SPACE_XS, SPACE_XXS};
 
 /// The height and text sizes of an [`IconTile`]. Heights scale with the
 /// platform's control height, so tiles stay touch-sized.
@@ -48,23 +49,25 @@ impl TileSize {
 /// state and the selected state. Disable it with [`Ui::add_enabled`].
 #[must_use = "add it with `ui.add(tile)`"]
 pub struct IconTile<'a> {
-    icon: &'a str,
+    icon: Glyph<'a>,
     label: &'a str,
     size: TileSize,
     width: Option<f32>,
     selected: bool,
+    wrap_label: bool,
     badge: Option<&'a str>,
 }
 
 impl<'a> IconTile<'a> {
     /// A [`TileSize::MEDIUM`] tile as wide as the available width.
-    pub fn new(icon: &'a str, label: &'a str) -> Self {
+    pub fn new(icon: impl Into<Glyph<'a>>, label: &'a str) -> Self {
         Self {
-            icon,
+            icon: icon.into(),
             label,
             size: TileSize::MEDIUM,
             width: None,
             selected: false,
+            wrap_label: false,
             badge: None,
         }
     }
@@ -77,6 +80,12 @@ impl<'a> IconTile<'a> {
     /// The tile's width; [`tile_width`] fits a number of tiles to a row.
     pub fn width(mut self, width: f32) -> Self {
         self.width = Some(width);
+        self
+    }
+
+    /// Gives the label up to two lines.
+    pub fn wrap(mut self) -> Self {
+        self.wrap_label = true;
         self
     }
 
@@ -110,44 +119,83 @@ impl Widget for IconTile<'_> {
         if !ui.is_rect_visible(rect) {
             return response;
         }
+        // A filled tile without an outline until hovered or focused: the
+        // icon in its upper part, the label near its foot.
         let visuals = interaction_visuals(ui, &response, false);
+        let widget = ui.visuals();
+        let hovered = response.hovered() && ui.is_enabled();
+        let fill = if hovered {
+            widget.widgets.hovered.weak_bg_fill
+        } else {
+            widget.widgets.inactive.weak_bg_fill
+        };
+        let stroke = if hovered || response.has_focus() {
+            visuals.stroke
+        } else {
+            egui::Stroke::NONE
+        };
+        let radius = Metrics::of(ui.ctx()).control_radius() + 2.0;
         let painter = ui.painter();
-        painter.rect(
-            rect,
-            CARD_RADIUS,
-            visuals.weak_fill,
-            visuals.stroke,
-            StrokeKind::Inside,
-        );
+        painter.rect(rect, radius, fill, stroke, StrokeKind::Inside);
 
-        let padding = ui.spacing().button_padding.x;
-        let label = egui::WidgetText::from(egui::RichText::new(self.label).size(self.size.label))
-            .into_galley(
+        let padding = 3.0;
+        let max_width = (rect.width() - 2.0 * padding).max(1.0);
+        let label = if self.wrap_label {
+            let mut job = egui::text::LayoutJob::simple(
+                self.label.to_owned(),
+                egui::FontId::proportional(self.size.label),
+                visuals.foreground,
+                max_width,
+            );
+            job.wrap.max_rows = 2;
+            job.halign = egui::Align::Center;
+            ui.fonts_mut(|fonts| fonts.layout_job(job))
+        } else {
+            egui::WidgetText::from(RichText::new(self.label).size(self.size.label)).into_galley(
                 ui,
                 Some(TextWrapMode::Truncate),
-                rect.width() - 2.0 * padding,
+                max_width,
                 egui::TextStyle::Button,
-            );
-        let icon_gap = SPACE_XXS;
-        let top = rect.center().y - (self.size.icon + icon_gap + label.size().y) * 0.5;
-        painter.text(
-            egui::pos2(rect.center().x, top + self.size.icon * 0.5),
-            egui::Align2::CENTER_CENTER,
-            self.icon,
-            egui::FontId::proportional(self.size.icon),
-            visuals.foreground,
+            )
+        };
+        let one_line = label.rows.len() <= 1;
+        let icon_color = if ui.is_enabled() {
+            widget.strong_text_color()
+        } else {
+            visuals.foreground
+        };
+        // One line: the icon at 38 % of the height and the label 14 points
+        // above the foot. Two lines: both centred together.
+        let (icon_y, label_top) = if one_line {
+            (
+                rect.top() + rect.height() * 0.38,
+                rect.bottom() - 14.0 - label.size().y * 0.5,
+            )
+        } else {
+            let icon_gap = SPACE_XXS;
+            let top = rect.center().y - (self.size.icon + icon_gap + label.size().y) * 0.5;
+            (top + self.size.icon * 0.5, top + self.size.icon + icon_gap)
+        };
+        // Phosphor and application glyphs keep their font's spacing.
+        let icon_size = match self.icon {
+            Glyph::Icon(_) => self.size.icon * 1.1,
+            Glyph::Text(_) => self.size.icon,
+        };
+        self.icon.paint(
+            painter,
+            egui::pos2(rect.center().x, icon_y),
+            icon_size,
+            icon_color,
         );
-        painter.galley(
-            egui::pos2(
-                rect.center().x - label.size().x * 0.5,
-                top + self.size.icon + icon_gap,
-            ),
-            label,
-            visuals.foreground,
-        );
+        let text_x = if self.wrap_label {
+            rect.center().x
+        } else {
+            rect.center().x - label.size().x * 0.5
+        };
+        painter.galley(egui::pos2(text_x, label_top), label, visuals.foreground);
         if let Some(badge) = self.badge {
             painter.text(
-                rect.right_top() + egui::vec2(-padding, padding),
+                rect.right_top() + egui::vec2(-padding - 3.0, padding + 3.0),
                 egui::Align2::RIGHT_TOP,
                 badge,
                 egui::FontId::proportional(self.size.label),
@@ -165,6 +213,16 @@ pub fn tile_width(ui: &Ui, per_row: usize) -> f32 {
     (ui.available_width() - ui.spacing().item_spacing.x * (per_row - 1.0)) / per_row
 }
 
+/// The name of a group of choices in a picker: small weak text with room
+/// above it, before the group's tiles.
+pub fn picker_heading(ui: &mut Ui, label: &str) -> Response {
+    let spacing = ui.spacing().item_spacing.y;
+    ui.add_space((12.0 - spacing).max(0.0));
+    let response = ui.label(RichText::new(label).size(11.0).weak());
+    ui.add_space((6.0 - spacing).max(0.0));
+    response
+}
+
 /// Where a [`picker_popup`] opens.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PickerPlacement {
@@ -177,7 +235,7 @@ pub enum PickerPlacement {
 }
 
 /// A picker: choices such as [`IconTile`]s that open from a button, with an
-/// optional title centred above them and an optional fill. A choice closes
+/// optional title and close button above them and an optional fill. A choice closes
 /// it. [`picker_popup`] and [`picker_menu`] show one without a title or fill.
 #[must_use]
 pub struct Picker<'a> {
@@ -185,6 +243,9 @@ pub struct Picker<'a> {
     placement: PickerPlacement,
     title: Option<&'a str>,
     fill: Option<Color32>,
+    /// With [`PickerPlacement::Left`], the edge the popup opens from in
+    /// place of the button's own.
+    left_edge: Option<f32>,
 }
 
 impl<'a> Picker<'a> {
@@ -196,10 +257,21 @@ impl<'a> Picker<'a> {
             placement,
             title: None,
             fill: None,
+            left_edge: None,
         }
     }
 
-    /// A title centred above the choices, naming what picking one does.
+    /// With [`PickerPlacement::Left`], opens from the x position `edge`
+    /// rather than the button's left edge, still from the button's top: for
+    /// a button inside a list or column, so the picker covers the canvas
+    /// beside it rather than the list it came from.
+    pub fn left_of(mut self, edge: f32) -> Self {
+        self.left_edge = Some(edge);
+        self
+    }
+
+    /// A title above the choices, naming what picking one does, beside a
+    /// close button.
     pub fn title(mut self, title: &'a str) -> Self {
         self.title = Some(title);
         self
@@ -250,8 +322,16 @@ impl<'a> Picker<'a> {
             ),
         };
         let title = self.title;
+        let anchor = match (self.placement, self.left_edge) {
+            (PickerPlacement::Left, Some(edge)) => egui::Rect::from_min_max(
+                egui::pos2(edge.min(button.rect.left()), button.rect.top()),
+                button.rect.max,
+            ),
+            _ => button.rect,
+        };
         // Not a menu: menus draw idle buttons flat, and tiles keep their frame.
         let mut popup = egui::Popup::from_toggle_button_response(button)
+            .anchor(anchor)
             .align(align)
             .align_alternatives(&[])
             .gap(gap)
@@ -283,7 +363,7 @@ impl<'a> Picker<'a> {
         let title = self.title;
         menu_sheet::show_filled(ctx, button.id, self.fill, |ui| {
             if let Some(title) = title {
-                picker_title(ui, title);
+                menu_sheet::title(ui, title);
             }
             let picked = add_contents(ui);
             if picked.is_some() {
@@ -321,13 +401,22 @@ pub fn picker_menu<R>(
     Picker::new(min_width, placement).show_menu(button, add_contents)
 }
 
-/// A picker's title, centred above its choices at the size of a panel's.
+/// A picker's title at the start of a row with a close button at its end,
+/// which closes the popup.
 fn picker_title(ui: &mut Ui, title: &str) {
-    let size = Metrics::of(ui.ctx()).panel_title_text_size;
-    ui.vertical_centered(|ui| {
-        ui.add(egui::Label::new(RichText::new(title).strong().size(size)).truncate());
-    });
-    ui.add_space(SPACE_XS);
+    let edge = 30.0;
+    ui.allocate_ui_with_layout(
+        egui::vec2(ui.available_width(), edge),
+        egui::Layout::right_to_left(egui::Align::Center),
+        |ui| {
+            if crate::buttons::close_button(ui, edge).clicked() {
+                ui.close();
+            }
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.add(egui::Label::new(RichText::new(title).strong().size(16.0)).truncate());
+            });
+        },
+    );
 }
 
 /// Fills a popup of at most `size` with `title` above a scroll area around

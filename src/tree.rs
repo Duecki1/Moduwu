@@ -11,11 +11,11 @@
 //! [`TreeRowResponse::toggled`] reports it.
 
 use egui::{
-    self, InnerResponse, Pos2, Rect, Response, Sense, Stroke, StrokeKind, TextWrapMode, Ui,
-    WidgetText,
+    self, InnerResponse, Rect, Response, Sense, Stroke, StrokeKind, TextWrapMode, Ui, WidgetText,
 };
 
-use crate::metrics::{control_height, CARD_RADIUS, SPACE_XS, SPACE_XXS};
+use crate::icons::{Glyph, Icon};
+use crate::metrics::{control_height, Metrics, SPACE_XS, SPACE_XXS};
 
 /// Gap between the rows of a [`tree`].
 const ROW_GAP: f32 = SPACE_XXS;
@@ -166,8 +166,8 @@ impl<'a> TreeRow<'a> {
         // disabled UI, as a selected button does.
         let (fill, text_color) = if selected {
             (
-                Some(visuals.selection.bg_fill),
-                visuals.selection.stroke.color,
+                Some(visuals.selection.bg_fill.gamma_multiply(0.28)),
+                visuals.strong_text_color(),
             )
         } else if enabled && highlighted {
             (
@@ -183,7 +183,7 @@ impl<'a> TreeRow<'a> {
             visuals.weak_text_color()
         };
         if let Some(fill) = fill {
-            painter.rect_filled(rect, CARD_RADIUS, fill);
+            painter.rect_filled(rect, Metrics::of(ui.ctx()).control_radius(), fill);
         }
 
         let gap = ui.spacing().item_spacing.y;
@@ -206,13 +206,12 @@ impl<'a> TreeRow<'a> {
             } else {
                 glyph_color
             };
-            paint_arrow(
-                painter,
-                disclosure_center,
-                column,
-                expanded,
-                Stroke::new(1.5, color),
-            );
+            let icon = if expanded {
+                Icon::CaretDown
+            } else {
+                Icon::CaretRight
+            };
+            Glyph::from(icon).paint(painter, disclosure_center, column * 0.7, color);
             if response.has_focus() {
                 paint_focus_ring(ui, disclosure_rect);
             }
@@ -272,32 +271,11 @@ fn column_width(row_height: f32) -> f32 {
     (row_height * 0.625).round()
 }
 
-/// A chevron centred on `center`, pointing right, or down when `expanded`,
-/// sized for a column `column` wide.
-fn paint_arrow(painter: &egui::Painter, center: Pos2, column: f32, expanded: bool, stroke: Stroke) {
-    let half_length = column * 0.2;
-    let half_depth = half_length * 0.5;
-    let points = if expanded {
-        [
-            egui::vec2(-half_length, -half_depth),
-            egui::vec2(0.0, half_depth),
-            egui::vec2(half_length, -half_depth),
-        ]
-    } else {
-        [
-            egui::vec2(-half_depth, -half_length),
-            egui::vec2(half_depth, 0.0),
-            egui::vec2(-half_depth, half_length),
-        ]
-    };
-    painter.line(points.map(|offset| center + offset).to_vec(), stroke);
-}
-
 /// The focus ring of a segmented control's segments and a switch.
 fn paint_focus_ring(ui: &Ui, rect: Rect) {
     ui.painter().rect_stroke(
         rect,
-        CARD_RADIUS,
+        Metrics::of(ui.ctx()).control_radius(),
         Stroke::new(1.5, ui.visuals().widgets.active.bg_stroke.color),
         StrokeKind::Inside,
     );

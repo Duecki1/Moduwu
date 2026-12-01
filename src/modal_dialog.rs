@@ -36,7 +36,6 @@ impl DialogSize {
 const SHEET_BREAKPOINT: f32 = 600.0;
 /// A bottom sheet leaves the top of the viewport visible.
 pub(crate) const SHEET_MAX_HEIGHT_FRACTION: f32 = 0.9;
-const SHEET_CORNER_RADIUS: u8 = 14;
 
 /// Where a dialog sits in the viewport and how large it may grow.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -65,16 +64,26 @@ impl Placement {
     }
 }
 
-/// The frame of a bottom sheet: a window frame whose top corners are
-/// rounded. Dialogs and menu sheets share it.
-pub(crate) fn sheet_frame(style: &egui::Style) -> egui::Frame {
-    let radius = SHEET_CORNER_RADIUS;
-    egui::Frame::window(style).corner_radius(CornerRadius {
+/// The frame of a bottom sheet: a window frame whose top corners have the
+/// surface radius of `metrics` ([`Metrics::card_radius`]). Dialogs and menu
+/// sheets share it.
+pub(crate) fn sheet_frame(style: &egui::Style, metrics: Metrics) -> egui::Frame {
+    let radius = metrics.card_radius.round().clamp(0.0, f32::from(u8::MAX)) as u8;
+    raised_frame(style).corner_radius(CornerRadius {
         nw: radius,
         ne: radius,
         sw: 0,
         se: 0,
     })
+}
+
+fn raised_frame(style: &egui::Style) -> egui::Frame {
+    egui::Frame::window(style).fill(
+        style
+            .visuals
+            .panel_fill
+            .lerp_to_gamma(style.visuals.faint_bg_color, 0.62),
+    )
 }
 
 /// The dimmed backdrop behind modal dialogs and menu sheets.
@@ -230,9 +239,9 @@ impl Dialog {
         let placement = Placement::for_viewport(viewport, metrics, size);
         let style = ctx.global_style();
         let (frame, anchor) = if placement.sheet {
-            (sheet_frame(&style), Align2::CENTER_BOTTOM)
+            (sheet_frame(&style, metrics), Align2::CENTER_BOTTOM)
         } else {
-            (egui::Frame::window(&style), Align2::CENTER_CENTER)
+            (raised_frame(&style), Align2::CENTER_CENTER)
         };
         let backdrop = backdrop_color(&style);
         let chrome = frame.total_margin().sum();
@@ -259,7 +268,7 @@ impl Dialog {
                         if close_button {
                             closed = ghost_icon_button(
                                 ui,
-                                "×",
+                                crate::Icon::Close,
                                 egui::Vec2::splat(header_height),
                                 "Close",
                             )

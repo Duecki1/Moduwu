@@ -3,6 +3,7 @@
 Moduwu is a reusable egui design library: themes, tokens, metrics and
 controls shared by applications such as CalibRaw.
 
+- Source UI icons from Phosphor or from the application's icon library.
 - Presentation only. No application business logic, persistence, photo
   processing or dependency on an application crate.
 - Every preset defines every palette and token role. A new role is added to all

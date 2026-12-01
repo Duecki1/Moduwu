@@ -70,17 +70,58 @@ impl Metrics {
             space_sm: 8.0,
             space_md: 12.0,
             space_lg: 16.0,
-            card_gap: if compact { 4.0 } else { 8.0 },
-            content_margin: if compact { 8 } else { 12 },
-            card_radius: 8.0,
+            card_gap: if touch {
+                0.0
+            } else if compact {
+                6.0
+            } else {
+                8.0
+            },
+            content_margin: if touch {
+                16
+            } else if compact {
+                8
+            } else {
+                12
+            },
+            card_radius: if touch {
+                20.0
+            } else if compact {
+                12.0
+            } else {
+                16.0
+            },
             help_button_edge: if touch { control_height } else { 28.0 },
             panel_title_height: 40.0,
-            panel_title_text_size: 16.0,
+            panel_title_text_size: 17.0,
             floating_action_edge: if touch { 52.0 } else { 46.0 },
             floating_action_margin: 12.0,
             window_margin: if touch { 16 } else { 12 },
             touch_layout: touch,
             density,
+        }
+    }
+
+    /// Touch metrics for a roomy touch screen, such as a tablet, laid out
+    /// like a pointer screen at `density`: finger-sized controls, with the
+    /// pointer layouts' gaps and corner radii between surfaces and cards.
+    pub const fn tablet(density: Density) -> Self {
+        let pointer = Self::new(false, density);
+        Self {
+            card_gap: pointer.card_gap,
+            card_radius: pointer.card_radius,
+            ..Self::new(true, density)
+        }
+    }
+
+    /// Corner radius of buttons and other interactive controls, in points.
+    pub const fn control_radius(self) -> f32 {
+        if self.touch_layout {
+            12.0
+        } else if self.density.is_compact() {
+            8.0
+        } else {
+            10.0
         }
     }
 
@@ -164,8 +205,13 @@ mod tests {
             let compact = Metrics::new(touch, Density::Compact);
             assert_eq!(compact.control_height, comfortable.control_height);
             assert_eq!(compact.toolbar_icon_edge, comfortable.toolbar_icon_edge);
-            assert!(compact.content_margin < comfortable.content_margin);
-            assert!(compact.card_gap < comfortable.card_gap);
+            if touch {
+                assert_eq!(compact.content_margin, comfortable.content_margin);
+                assert_eq!(compact.card_gap, comfortable.card_gap);
+            } else {
+                assert!(compact.content_margin < comfortable.content_margin);
+                assert!(compact.card_gap < comfortable.card_gap);
+            }
         }
         assert!(
             Metrics::new(false, Density::Compact).tool_rail_icon_edge
