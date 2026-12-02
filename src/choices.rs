@@ -8,7 +8,9 @@ use crate::metrics::{control_height, Metrics};
 const SEGMENT_INSET: f32 = 3.0;
 
 /// One choice among a few options, drawn as a single rounded track of equal
-/// segments with a highlight that slides to the selected one.
+/// segments with a highlight that slides to the selected one. The track is as
+/// tall as a text field (the control height), like the large buttons, rather
+/// than the shorter action surface: a choice reads as one solid control.
 ///
 /// Clicking a segment, or Space and Enter while it has focus, selects its
 /// option; the arrow keys move the selection and focus to the neighbouring
@@ -82,12 +84,15 @@ pub fn segmented_control<T: PartialEq + Copy>(
 
     let visuals = ui.visuals();
     let painter = ui.painter();
-    let track = crate::buttons::action_surface(ui, rect);
+    let track = crate::buttons::large_action_surface(ui, rect);
     let radius = Metrics::of(ui.ctx()).control_radius();
     let inner_radius = (radius - SEGMENT_INSET).max(2.0);
     let painted_segment =
-        |segment| crate::buttons::action_surface(ui, segment).shrink(SEGMENT_INSET);
-    painter.rect_filled(track, radius, visuals.widgets.inactive.weak_bg_fill);
+        |segment| crate::buttons::large_action_surface(ui, segment).shrink(SEGMENT_INSET);
+    // The theme gives `bg_fill` the idle control colour, as it does
+    // `weak_bg_fill`; menus clear `weak_bg_fill` to keep their rows flat, and
+    // a segmented control in a menu still shows its track.
+    painter.rect_filled(track, radius, visuals.widgets.inactive.bg_fill);
     for (index, segment) in segments.iter().enumerate() {
         if segment.hovered() && selected != Some(index) {
             painter.rect_filled(

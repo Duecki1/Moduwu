@@ -164,7 +164,7 @@ pub(crate) fn action_surface(ui: &Ui, rect: egui::Rect) -> egui::Rect {
 
 /// The surface of a large action: the control height, inside a taller hit
 /// area on touch layouts.
-fn large_action_surface(ui: &Ui, rect: egui::Rect) -> egui::Rect {
+pub(crate) fn large_action_surface(ui: &Ui, rect: egui::Rect) -> egui::Rect {
     let height = rect.height().min(Metrics::of(ui.ctx()).control_height);
     egui::Rect::from_center_size(rect.center(), egui::vec2(rect.width(), height))
 }

@@ -148,6 +148,10 @@ pub enum Icon {
     Pause,
     Trash,
     Share,
+    /// Opens a folder of files.
+    Folder,
+    /// How a grid of thumbnails is laid out.
+    Grid,
 }
 
 impl Icon {
@@ -235,6 +239,8 @@ impl Icon {
             Self::Pause => bold::PAUSE,
             Self::Trash => bold::TRASH,
             Self::Share => bold::SHARE_NETWORK,
+            Self::Folder => bold::FOLDER_OPEN,
+            Self::Grid => bold::SQUARES_FOUR,
         }
     }
 }

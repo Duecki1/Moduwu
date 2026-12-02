@@ -100,6 +100,12 @@ impl Widget for MenuItem<'_> {
 }
 
 fn popup_menu_item(ui: &mut Ui, item: MenuItem<'_>) -> Response {
+    popup_menu_row(ui, item, false)
+}
+
+/// A popup menu row: its icon, label, value and check mark, or, for a row
+/// that opens a `submenu`, its value and an arrow.
+fn popup_menu_row(ui: &mut Ui, item: MenuItem<'_>, submenu: bool) -> Response {
     let MenuItem {
         label,
         icon,
@@ -119,11 +125,19 @@ fn popup_menu_item(ui: &mut Ui, item: MenuItem<'_>) -> Response {
     if icon.is_some() {
         button = egui::Button::new(()).left_text((label, egui::Atom::custom(leading, icon_size)));
     }
-    if let Some(value) = value {
-        button = button.right_text(egui::RichText::new(value).weak());
-    }
-    if selected.is_some() {
-        button = button.right_text(egui::Atom::custom(trailing, icon_size));
+    if submenu {
+        let arrow = crate::Icon::CaretRight.glyph();
+        button = button.right_text(match value {
+            Some(value) => egui::RichText::new(format!("{value}  {arrow}")).weak(),
+            None => egui::RichText::new(arrow),
+        });
+    } else {
+        if let Some(value) = value {
+            button = button.right_text(egui::RichText::new(value).weak());
+        }
+        if selected.is_some() {
+            button = button.right_text(egui::Atom::custom(trailing, icon_size));
+        }
     }
 
     let output = button.atom_ui(ui);
@@ -158,20 +172,29 @@ pub fn submenu<R>(
     if let Some(tag) = menu_sheet::tag(ui) {
         return menu_sheet::submenu(ui, tag, item.sheet_row(Trailing::Chevron), add_contents);
     }
-    let arrow = crate::Icon::CaretRight.glyph();
-    let right_text = match &item.value {
-        Some(value) => egui::RichText::new(format!("{value}  {arrow}")).weak(),
-        None => egui::RichText::new(arrow),
-    };
-    let (response, inner) = egui::menu::SubMenuButton::from_button(
-        egui::Button::new(item.label).right_text(right_text),
-    )
-    .config(
-        egui::menu::MenuConfig::new()
-            .style(menu_popup_style())
-            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
-    )
-    .ui(ui, add_contents);
+    // As `egui::menu::SubMenuButton` does, with the row of the other items,
+    // so its icon lines up with theirs. The row shows open while its submenu
+    // does.
+    let text = item.label.text().to_owned();
+    let row_id = ui.next_auto_id();
+    let open = egui::menu::MenuState::from_ui(ui, |state, _| {
+        state.open_item == Some(egui::menu::SubMenu::id_from_widget_id(row_id))
+    });
+    let inactive = ui.style().visuals.widgets.inactive;
+    if open {
+        ui.style_mut().visuals.widgets.inactive = ui.style().visuals.widgets.open;
+    }
+    let response = popup_menu_row(ui, item, true);
+    ui.style_mut().visuals.widgets.inactive = inactive;
+    let enabled = ui.is_enabled();
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, &text));
+    let inner = egui::menu::SubMenu::new()
+        .config(
+            egui::menu::MenuConfig::new()
+                .style(menu_popup_style())
+                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
+        )
+        .show(ui, &response, add_contents);
     InnerResponse::new(inner.map(|inner| inner.inner), response)
 }
 
@@ -200,12 +223,31 @@ pub fn menu_checkbox_item(
     value: &mut bool,
     label: impl Into<egui::WidgetText>,
 ) -> Response {
-    let label = label.into();
+    menu_checkbox_row(ui, value, None, label.into())
+}
+
+/// A [`menu_checkbox_item`] with an `icon` before its label, for a menu whose
+/// other rows have icons.
+pub fn menu_checkbox_item_with_icon<'a>(
+    ui: &mut Ui,
+    value: &mut bool,
+    icon: impl Into<Glyph<'a>>,
+    label: impl Into<egui::WidgetText>,
+) -> Response {
+    menu_checkbox_row(ui, value, Some(icon.into()), label.into())
+}
+
+fn menu_checkbox_row(
+    ui: &mut Ui,
+    value: &mut bool,
+    icon: Option<Glyph<'_>>,
+    label: WidgetText,
+) -> Response {
     let text = label.text().to_owned();
     let response = if menu_sheet::tag(ui).is_some() {
         Row {
             label,
-            icon: None,
+            icon,
             icon_column: true,
             value: None,
             destructive: false,
@@ -213,7 +255,11 @@ pub fn menu_checkbox_item(
         }
         .show(ui)
     } else {
-        let mut response = popup_menu_item(ui, MenuItem::new(label).selected(*value));
+        let mut item = MenuItem::new(label).selected(*value);
+        if let Some(icon) = icon {
+            item = item.icon(icon);
+        }
+        let mut response = popup_menu_item(ui, item);
         if response.clicked() {
             *value = !*value;
             response.mark_changed();

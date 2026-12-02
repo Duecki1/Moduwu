@@ -77,8 +77,8 @@ pub use icons::{paint_icon, Glyph, Icon};
 pub use keyboard::{numeric_keyboard_requested, set_keyboard_inset, unobscured_content_rect};
 pub use menu_sheet::{dismiss_menu_sheet, menu_sheet_open};
 pub use menus::{
-    context_menu, dropdown_menu, menu_checkbox_item, menu_title, menu_title_with_close, submenu,
-    MenuItem,
+    context_menu, dropdown_menu, menu_checkbox_item, menu_checkbox_item_with_icon, menu_title,
+    menu_title_with_close, submenu, MenuItem,
 };
 pub use metrics::{
     Density, Metrics, ANDROID_CONTROL_HEIGHT, CARD_RADIUS, CONTROL_HEIGHT, DESKTOP_CONTROL_HEIGHT,

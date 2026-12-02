@@ -217,8 +217,9 @@ pub enum PickerPlacement {
     /// Below or above the button, on the side with more room, and at least
     /// as wide as the button.
     BelowOrAbove,
-    /// Left of the button, from its top: for buttons in a panel along the
-    /// right edge.
+    /// Left of the button, down from its top, or up from its bottom where
+    /// there is more room above: for buttons in a panel along the right
+    /// edge.
     Left,
 }
 
@@ -250,7 +251,7 @@ impl<'a> Picker<'a> {
     }
 
     /// With [`PickerPlacement::Left`], opens from the x position `edge`
-    /// rather than the button's left edge, still from the button's top: for
+    /// rather than the button's left edge, still level with the button: for
     /// a button inside a list or column, so the picker covers the canvas
     /// beside it rather than the list it came from.
     pub fn left_of(mut self, edge: f32) -> Self {
@@ -301,13 +302,17 @@ impl<'a> Picker<'a> {
                 );
                 (align, size)
             }
-            PickerPlacement::Left => (
-                egui::RectAlign::LEFT_START,
-                egui::vec2(
-                    self.min_width,
-                    screen.bottom() - button.rect.top() - 2.0 * gap,
-                ),
-            ),
+            PickerPlacement::Left => {
+                let room_down = screen.bottom() - button.rect.top();
+                let room_up = button.rect.bottom() - screen.top();
+                let align = if room_down >= room_up {
+                    egui::RectAlign::LEFT_START
+                } else {
+                    egui::RectAlign::LEFT_END
+                };
+                let size = egui::vec2(self.min_width, room_down.max(room_up) - 2.0 * gap);
+                (align, size)
+            }
         };
         let title = self.title;
         let anchor = match (self.placement, self.left_edge) {
