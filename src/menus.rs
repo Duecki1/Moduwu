@@ -4,9 +4,7 @@
 //! and submenus below lay themselves out for either.
 
 use crate::icons::Glyph;
-use egui::{
-    self, Align2, InnerResponse, Response, Sense, Stroke, StrokeKind, Ui, Widget, WidgetText,
-};
+use egui::{self, InnerResponse, Response, Stroke, Ui, Widget, WidgetText};
 
 use crate::menu_sheet::{self, Row, Trailing};
 use crate::metrics::Metrics;
@@ -229,72 +227,6 @@ pub fn menu_checkbox_item(
     response
 }
 
-const OVERFLOW_INSET: f32 = 5.0;
-
-fn overflow_button_rect(anchor_rect: egui::Rect, edge: f32) -> egui::Rect {
-    egui::Rect::from_min_size(
-        egui::pos2(
-            anchor_rect.right() - edge - OVERFLOW_INSET,
-            anchor_rect.top() + OVERFLOW_INSET,
-        ),
-        egui::vec2(edge, edge),
-    )
-}
-
-fn overflow_button(
-    ui: &mut Ui,
-    anchor_rect: egui::Rect,
-    id: egui::Id,
-    edge: f32,
-    glyph: &str,
-) -> Response {
-    let button_rect = overflow_button_rect(anchor_rect, edge);
-    let touch_edge = ui
-        .spacing()
-        .interact_size
-        .x
-        .max(ui.spacing().interact_size.y)
-        .max(edge);
-    let hit_rect = egui::Rect::from_min_size(
-        egui::pos2(anchor_rect.right() - touch_edge, anchor_rect.top()),
-        egui::vec2(touch_edge, touch_edge),
-    )
-    .intersect(anchor_rect);
-    let response = ui.interact(hit_rect, id, Sense::click());
-    let visuals = ui.style().interact(&response);
-    let radius = (edge * 0.22).clamp(3.0, 7.0);
-    let painter = ui.painter_at(button_rect);
-    painter.rect_filled(button_rect, radius, visuals.weak_bg_fill);
-    painter.rect_stroke(button_rect, radius, visuals.bg_stroke, StrokeKind::Inside);
-    painter.text(
-        button_rect.center(),
-        Align2::CENTER_CENTER,
-        glyph,
-        egui::FontId::proportional(edge * 0.52),
-        visuals.fg_stroke.color,
-    );
-    response
-}
-
-/// A menu button in the top right corner of `anchor_rect`, such as a card:
-/// touch layouts have no right-click, so it opens the card's menu.
-///
-/// The glyph is supplied by the application so the design system does not depend on a
-/// particular icon font.
-pub fn overflow_menu<R>(
-    ui: &mut Ui,
-    anchor_rect: egui::Rect,
-    id: egui::Id,
-    edge: f32,
-    glyph: &str,
-    tooltip: &str,
-    add_contents: impl FnOnce(&mut Ui) -> R,
-) -> Response {
-    let response = overflow_button(ui, anchor_rect, id, edge, glyph);
-    dropdown_menu(&response, add_contents);
-    response.on_hover_text(tooltip)
-}
-
 /// The menu of `response`'s widget. A popup opens on a right-click; on touch
 /// layouts a sheet opens on a right-click or a long press, timed with
 /// [`crate::set_long_press_duration`]. Returns what `add_contents` returned
@@ -353,39 +285,6 @@ pub(crate) fn menu_popup_style() -> egui::style::StyleModifier {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn overflow_button_stays_inside_anchor() {
-        let anchor = egui::Rect::from_min_size(egui::pos2(10.0, 20.0), egui::vec2(120.0, 80.0));
-        let button = overflow_button_rect(anchor, 22.0);
-
-        assert_eq!(button.size(), egui::vec2(22.0, 22.0));
-        assert_eq!(button.right(), anchor.right() - OVERFLOW_INSET);
-        assert_eq!(button.top(), anchor.top() + OVERFLOW_INSET);
-        assert!(anchor.contains(button.min));
-        assert!(anchor.contains(button.max));
-    }
-
-    #[test]
-    fn overflow_button_does_not_rewind_vertical_layout() {
-        egui::__run_test_ui(|ui| {
-            ui.spacing_mut().item_spacing.y = 2.0;
-            let (card_rect, _) =
-                ui.allocate_exact_size(egui::vec2(68.0, 72.0), egui::Sense::click());
-            let next_position = ui.next_widget_position();
-
-            let overflow =
-                overflow_button(ui, card_rect, egui::Id::new("test-overflow"), 22.0, "⋮");
-
-            assert_eq!(ui.next_widget_position(), next_position);
-            assert!(card_rect.contains(overflow.rect.min));
-            assert!(card_rect.contains(overflow.rect.max));
-
-            let (next_rect, _) =
-                ui.allocate_exact_size(egui::vec2(56.0, 62.0), egui::Sense::click());
-            assert!(next_rect.top() >= card_rect.bottom());
-        });
-    }
 
     #[test]
     fn menu_checkbox_items_flip_and_report_a_checkbox() {
@@ -488,7 +387,7 @@ mod tests {
         let row = Cell::new(Rect::NOTHING);
         let renamed = Cell::new(false);
         let mut show = |ui: &mut Ui| {
-            let photo = ui.allocate_response(egui::vec2(200.0, 100.0), Sense::click());
+            let photo = ui.allocate_response(egui::vec2(200.0, 100.0), egui::Sense::click());
             context_menu(&photo, |ui| {
                 let rename = ui.add(MenuItem::new("Rename").icon("R"));
                 row.set(rename.rect);

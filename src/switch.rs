@@ -2,7 +2,7 @@
 
 use egui::{self, Color32, Response, Sense, Stroke, StrokeKind, TextWrapMode, Ui, Vec2};
 
-use crate::metrics::{control_height, SPACE_SM};
+use crate::metrics::{control_height, SPACE_SM, SPACE_XS};
 
 /// The switch track for a row of `row_height`: half the row high and 1.75
 /// to 1.8 times as wide, so a small 16 × 28 pt switch on desktop and
@@ -83,12 +83,20 @@ fn switch_row(ui: &mut Ui, value: &mut bool, label: egui::WidgetText, fill: bool
     } else {
         egui::TextStyle::Button
     };
-    let galley = label.into_galley(ui, Some(TextWrapMode::Truncate), max_text_width, style);
+    // A row that fills its width wraps a long label onto more lines, so a
+    // narrow screen or a long translation never cuts it off.
+    let wrap = if fill {
+        TextWrapMode::Wrap
+    } else {
+        TextWrapMode::Truncate
+    };
+    let galley = label.into_galley(ui, Some(wrap), max_text_width, style);
     let width = if fill {
         available
     } else {
         galley.size().x + SPACE_SM + track.x
     };
+    let height = height.max(galley.size().y + 2.0 * SPACE_XS);
     let (rect, mut response) = ui.allocate_exact_size(egui::vec2(width, height), Sense::click());
     if response.clicked() {
         *value = !*value;

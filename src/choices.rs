@@ -120,7 +120,7 @@ pub fn segmented_control<T: PartialEq + Copy>(
         };
         let galley = egui::WidgetText::from(*label).into_galley(
             ui,
-            Some(TextWrapMode::Wrap),
+            Some(TextWrapMode::Truncate),
             (segment.width() - padding * 2.0).max(1.0),
             egui::TextStyle::Button,
         );

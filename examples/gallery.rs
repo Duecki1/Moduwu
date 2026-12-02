@@ -7,13 +7,12 @@
 
 use eframe::egui::{self, Color32, Ui};
 use moduwu_design::{
-    action_row, checkbox_with_help, chip, content_card, destructive_button,
-    dialog_confirmation_actions, dialog_confirmation_buttons, dialog_window, dropdown_menu,
-    form_combo, form_row, form_row_with_help, full_width_button, ghost_icon_button,
-    ghost_icon_toggle_button, icon_button, icon_toggle_button, menu_checkbox_item, menu_title,
-    navigation_row, panel_title, primary_button, secondary_button, section_card,
-    section_card_with_help, segmented_button, segmented_control, singleline_text_edit, submenu,
-    tab_button, toggle, toggle_button, toggle_row, toggle_switch, toggle_with_help, toolbar_button,
+    action_row, chip, content_card, destructive_button, dialog_confirmation_actions,
+    dialog_confirmation_buttons, dialog_window, dropdown_menu, form_combo, form_row,
+    form_row_with_help, full_width_button, ghost_icon_button, ghost_icon_toggle_button,
+    icon_button, icon_toggle_button, menu_checkbox_item, menu_title, navigation_row,
+    primary_button, secondary_button, segmented_button, segmented_control, singleline_text_edit,
+    submenu, titled_section, toggle, toggle_button, toggle_row, toggle_switch, toggle_with_help,
     toolbar_row, tree, AngleDial, AnimatedImage, Density, Design, Dialog, DialogAction,
     DialogKeyboard, DialogPreview, DialogSize, MenuItem, Metrics, NumberField, Slider,
     SliderLayout, SliderScale, TreeRow, DIALOG_WIDTH_FORM, DIALOG_WIDTH_PREVIEW,
@@ -149,7 +148,7 @@ impl Gallery {
     }
 
     fn settings(&mut self, ui: &mut Ui) {
-        panel_title(ui, "Moduwu gallery");
+        ui.heading("Moduwu gallery");
         ui.horizontal_wrapped(|ui| {
             for design in Design::ALL {
                 if toggle_button(ui, design.label(), self.design == design).clicked() {
@@ -169,7 +168,7 @@ impl Gallery {
     }
 
     fn controls(&mut self, ui: &mut Ui) {
-        section_card(ui, "Buttons", |ui| {
+        titled_section(ui, "Buttons", |ui| {
             action_row(ui, |ui| {
                 primary_button(ui, "Primary", 120.0);
                 secondary_button(ui, "Secondary");
@@ -178,25 +177,17 @@ impl Gallery {
                     self.toggled = !self.toggled;
                 }
             });
-            ui.horizontal(|ui| {
-                for (index, label) in ["Edit", "Masks", "Export"].into_iter().enumerate() {
-                    if tab_button(ui, label, self.tab == index, 96.0).clicked() {
-                        self.tab = index;
-                    }
-                }
-            });
             let icon = egui::vec2(32.0, 32.0);
             ui.horizontal(|ui| {
                 icon_button(ui, "+", icon, "Add");
                 if icon_toggle_button(ui, "*", self.toggled, icon, "Toggle").clicked() {
                     self.toggled = !self.toggled;
                 }
-                toolbar_button(ui, "Toolbar", 96.0);
             });
             full_width_button(ui, "Full width");
         });
 
-        section_card(ui, "Choices", |ui| {
+        titled_section(ui, "Choices", |ui| {
             let modes = [(0, "Library"), (1, "Develop"), (2, "Settings")];
             segmented_control(ui, &mut self.tab, &modes, ui.available_width().min(300.0));
             action_row(ui, |ui| {
@@ -217,53 +208,47 @@ impl Gallery {
             });
         });
 
-        section_card_with_help(
-            ui,
-            "Forms",
-            "Rows stack below the compact breakpoint.",
-            |ui| {
-                checkbox_with_help(ui, &mut self.checked, "Checkbox", "A checkbox with help.");
-                toggle_with_help(ui, &mut self.checked, "Toggle", "A toggle with help.");
-                toggle_row(ui, &mut self.toggled, "Toggle row");
-                form_combo(
-                    ui,
-                    "Choice",
-                    "gallery-choice",
-                    CHOICES[self.choice],
-                    160.0,
-                    |ui| {
-                        for (index, choice) in CHOICES.into_iter().enumerate() {
-                            ui.selectable_value(&mut self.choice, index, choice);
-                        }
-                    },
+        titled_section(ui, "Forms", |ui| {
+            toggle_with_help(ui, &mut self.checked, "Toggle", "A toggle with help.");
+            toggle_row(ui, &mut self.toggled, "Toggle row");
+            form_combo(
+                ui,
+                "Choice",
+                "gallery-choice",
+                CHOICES[self.choice],
+                160.0,
+                |ui| {
+                    for (index, choice) in CHOICES.into_iter().enumerate() {
+                        ui.selectable_value(&mut self.choice, index, choice);
+                    }
+                },
+            );
+            form_row(ui, "Text", 160.0, |ui, width| {
+                ui.add_sized(
+                    [width, ui.spacing().interact_size.y],
+                    singleline_text_edit(&mut self.text),
                 );
-                form_row(ui, "Text", 160.0, |ui, width| {
-                    ui.add_sized(
-                        [width, ui.spacing().interact_size.y],
-                        singleline_text_edit(&mut self.text),
-                    );
-                });
-                form_row_with_help(
-                    ui,
-                    "Count",
-                    120.0,
-                    "Integer field with a suffix.",
-                    |ui, _| {
-                        ui.add(NumberField::new(&mut self.count, 0..=64).suffix(" px"));
-                    },
+            });
+            form_row_with_help(
+                ui,
+                "Count",
+                120.0,
+                "Integer field with a suffix.",
+                |ui, _| {
+                    ui.add(NumberField::new(&mut self.count, 0..=64).suffix(" px"));
+                },
+            );
+            form_row(ui, "Gamma", 120.0, |ui, _| {
+                ui.add(
+                    NumberField::new(&mut self.gamma, 0.5..=4.0)
+                        .speed(0.01)
+                        .decimals(2)
+                        .commit_on_finish(true),
                 );
-                form_row(ui, "Gamma", 120.0, |ui, _| {
-                    ui.add(
-                        NumberField::new(&mut self.gamma, 0.5..=4.0)
-                            .speed(0.01)
-                            .decimals(2)
-                            .commit_on_finish(true),
-                    );
-                });
-            },
-        );
+            });
+        });
 
-        section_card(ui, "Sliders", |ui| {
+        titled_section(ui, "Sliders", |ui| {
             let layout = if self.compact_sliders {
                 SliderLayout::Compact
             } else {

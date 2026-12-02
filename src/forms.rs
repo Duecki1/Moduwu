@@ -5,27 +5,8 @@ use crate::menus::MenuItem;
 use crate::metrics::{control_height, Metrics, CONTROL_HEIGHT, SPACE_SM, SPACE_XS};
 use crate::responsive::ResponsiveWidth;
 
-pub fn heading_with_help(ui: &mut Ui, title: impl Into<RichText>, help: &str) {
-    ui.heading(title).on_hover_text(help);
-}
-
 pub fn strong_with_help(ui: &mut Ui, title: impl Into<RichText>, help: &str) {
     ui.label(title.into().strong()).on_hover_text(help);
-}
-
-pub fn checkbox_with_help(
-    ui: &mut Ui,
-    checked: &mut bool,
-    label: impl Into<egui::WidgetText>,
-    help: &str,
-) -> Response {
-    let width = ui.available_width().max(1.0);
-    ui.allocate_ui_with_layout(
-        egui::vec2(width, control_height(ui)),
-        Layout::left_to_right(Align::Center),
-        |ui| ui.checkbox(checked, label).on_hover_text(help),
-    )
-    .inner
 }
 
 /// A [`crate::toggle_row`] with `help` as its tooltip.
@@ -240,7 +221,8 @@ pub fn dropdown_button(ui: &mut Ui, label: impl Into<egui::WidgetText>, width: f
             .truncate()
             .min_size(size);
         let output = button.atom_ui(ui);
-        crate::buttons::paint_action(
+        // A field like the text edits beside it, so it takes their height.
+        crate::buttons::paint_large_action(
             ui,
             background,
             &output.response,
@@ -320,43 +302,6 @@ pub fn form_combo(
             .title(title)
             .show_ui(ui, add_contents);
     });
-}
-
-pub fn responsive_combo_box<R>(
-    ui: &mut Ui,
-    id_salt: impl egui::AsIdSalt,
-    selected_text: impl Into<egui::WidgetText>,
-    width: f32,
-    item_count: usize,
-    add_contents: impl FnOnce(&mut Ui) -> R,
-) -> egui::InnerResponse<Option<R>> {
-    let popup_style = ui.ctx().global_style();
-    let spacing = &popup_style.spacing;
-    let item_count_f32 = item_count as f32;
-    let item_spacing_count = item_count.saturating_sub(1) as f32;
-    let popup_height = item_count_f32 * spacing.interact_size.y
-        + item_spacing_count * spacing.item_spacing.y
-        + spacing.menu_margin.sum().y
-        + 2.0 * ui.visuals().window_stroke.width
-        + 4.0;
-    let content_height = ui.ctx().content_rect().height();
-    let popup_fits_viewport = content_height >= popup_height;
-
-    let context = ui.ctx().clone();
-    let theme = context.theme();
-    let original_style = context.style_of(theme);
-    if original_style.spacing.default_area_size.y < popup_height {
-        context.style_mut_of(theme, |style| {
-            style.spacing.default_area_size.y = popup_height;
-        });
-    }
-
-    let response = combo_box((id_salt, popup_fits_viewport), selected_text, width)
-        .height(content_height)
-        .show_ui(ui, add_contents);
-
-    context.set_style_of(theme, original_style);
-    response
 }
 
 pub fn form_combo_with_help(

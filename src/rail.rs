@@ -130,11 +130,22 @@ pub fn rail_item<'a>(
                 egui::pos2(rect.left() + 2.0, pill.bottom()),
                 egui::pos2(rect.right() - 2.0, rect.bottom()),
             );
+            // A long label, such as a translation, shrinks to fit the rail
+            // rather than losing its ends.
+            let natural = painter
+                .layout_no_wrap(label.to_owned(), FontId::proportional(label_size), color)
+                .size()
+                .x;
+            let size = if natural > name.width() {
+                (label_size * name.width() / natural).max(label_size * 0.75)
+            } else {
+                label_size
+            };
             painter.with_clip_rect(name).text(
                 egui::pos2(rect.center().x, pill.bottom() + label_gap),
                 Align2::CENTER_CENTER,
                 label,
-                FontId::proportional(label_size),
+                FontId::proportional(size),
                 color,
             );
         }
@@ -257,28 +268,6 @@ pub fn neutral_icon_toggle_button<'a>(
     with_neutral_glyph_selection(ui, |ui| {
         ghost_icon_toggle_button(ui, glyph, on, size, tooltip)
     })
-}
-
-/// A labelled button that shows a panel, with a neutral fill while `on`:
-/// the panel then holds the screen's primary action, so the button that
-/// opened it must not look like a second one.
-pub fn neutral_toggle_button<'a>(
-    ui: &mut Ui,
-    label: impl egui::IntoAtoms<'a>,
-    on: bool,
-) -> Response {
-    with_neutral_selection(ui, |ui| crate::buttons::toggle_button(ui, label, on))
-}
-
-/// Runs `add` with the selection drawn in the neutral open fill.
-fn with_neutral_selection(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> Response) -> Response {
-    ui.scope(|ui| {
-        let visuals = ui.visuals_mut();
-        visuals.selection.bg_fill = visuals.widgets.open.weak_bg_fill;
-        visuals.selection.stroke = Stroke::new(1.0, visuals.strong_text_color());
-        add(ui)
-    })
-    .inner
 }
 
 #[cfg(test)]

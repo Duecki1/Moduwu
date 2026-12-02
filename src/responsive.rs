@@ -92,7 +92,7 @@ pub fn persisted_panel_width(
 
 /// Whether `viewport` at `density` takes the single-row compact layouts:
 /// compact density in a portrait viewport.
-pub fn compact_portrait_for_density(viewport: Vec2, density: Density) -> bool {
+pub(crate) fn compact_portrait_for_density(viewport: Vec2, density: Density) -> bool {
     density.is_compact() && viewport.x < viewport.y
 }
 

@@ -3,7 +3,7 @@
 A standalone Rust library for egui 0.36, extracted from CalibRaw. It provides
 six theme presets (Obsidian Blue, Obsidian Red, Porcelain, Daylight, and
 Plain Grey in dark and light),
-custom palette support, spacing and sizing metrics, cards, toolbar rows,
+custom palette support, spacing and sizing metrics, flat sections, toolbar rows,
 buttons, form controls, numeric fields, sliders, tree rows, menus, dialogs,
 animated clips, and responsive layout helpers.
 
@@ -17,6 +17,33 @@ The gallery shows every reusable control in each theme. Desktop and Android
 metrics, each at comfortable or compact density, can be switched at runtime, and the "Enabled" toggle shows disabled
 states; Tab moves keyboard focus. `cargo test` renders it headlessly in every
 combination.
+
+## Changes in 8.0
+
+Removes the card-based design that flat sections replaced, and helpers no
+application uses.
+
+- Breaking: `section_card` is `titled_section`; it already drew a flat
+  section. `section_card_with_help`, `Card`, `card_header`,
+  `progress_card_header`, `panel_title`, `workspace_frame` and
+  `tool_rail_icon_size` are removed.
+- Breaking: `tab_button`, `toolbar_button`, `icon_button_enabled`,
+  `icon_toggle_button_enabled`, `floating_action_button`,
+  `floating_action_rect`, `neutral_toggle_button`, `overflow_menu`,
+  `heading_with_help`, `checkbox_with_help` and `still_hover_text` are
+  removed. Wrap a control in `ui.add_enabled_ui` to disable it.
+- Breaking: `dashed_button` (use `dashed_button_with_height`),
+  `responsive_combo_box`, `picker_popup` and `picker_menu` (use `Picker`),
+  `icon_text`, `arrow_step`, `step_focused`, `keyboard_inset`,
+  `double_tapped_on`, `dialog_button_row`, `compact_portrait_for_density`,
+  `interaction_visual_state` and `interaction_visuals_for_flags` are no
+  longer public.
+- Breaking: `Metrics::tool_rail_icon_edge`, `panel_title_height` and
+  `floating_action_edge`, the constants `TOOL_RAIL_ICON_EDGE`, `CARD_GAP`,
+  `CONTENT_MARGIN`, `HELP_BUTTON_EDGE`, `PANEL_TITLE_HEIGHT`,
+  `FLOATING_ACTION_EDGE` and `FLOATING_ACTION_MARGIN`, `Icon::PanelBottom`,
+  and `TileSize::LARGE` and `SMALL` are removed. Read the rest from
+  `Metrics::of`.
 
 ## Changes in 5.0
 

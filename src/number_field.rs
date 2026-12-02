@@ -157,7 +157,7 @@ pub(crate) fn signed_text(value: f64, decimals: usize) -> String {
 
 /// The value change of one Up/Down step: 1 for integers, otherwise 0.2 % of
 /// the larger range endpoint and at least 0.01 (0.01 for ±5, 0.2 for ±100).
-pub fn arrow_step<Num: Numeric>(range: &RangeInclusive<Num>) -> f64 {
+pub(crate) fn arrow_step<Num: Numeric>(range: &RangeInclusive<Num>) -> f64 {
     if Num::INTEGRAL {
         return 1.0;
     }
@@ -168,7 +168,7 @@ pub fn arrow_step<Num: Numeric>(range: &RangeInclusive<Num>) -> f64 {
 /// Steps `value` by [`arrow_step`] when the widget `id` has focus and Up or
 /// Down is pressed or held; returns whether the value changed. Fractional
 /// values are rounded to hundredths.
-pub fn step_focused<Num: Numeric + Copy>(
+pub(crate) fn step_focused<Num: Numeric + Copy>(
     ui: &mut Ui,
     id: Id,
     value: &mut Num,

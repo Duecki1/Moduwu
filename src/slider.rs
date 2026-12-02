@@ -503,11 +503,15 @@ fn stacked_rows<Num: Numeric + Copy>(
 
 /// Width measured by sibling sliders in their parent UI. Reading the last
 /// pass lets the first row align to a longer label drawn later in the section.
+/// When one label of the section is too long for a one-line row, every row of
+/// the section stacks, so the section reads in one layout.
 #[derive(Clone, Copy, Default)]
 struct LabelColumn {
     pass: u64,
     previous: f32,
     widest: f32,
+    previous_overflow: bool,
+    overflow: bool,
 }
 
 fn compact_label_width(ui: &Ui, track: &TrackOptions<'_>) -> Option<f32> {
@@ -525,24 +529,39 @@ fn compact_label_width(ui: &Ui, track: &TrackOptions<'_>) -> Option<f32> {
     let width = text.size().x.ceil()
         + COMPACT_LABEL_END_SPACE
         + if track.accent.is_some() { 15.0 } else { 0.0 };
-    if width > limit {
-        return None;
-    }
     let id = ui.id().with("slider-label-column");
     let pass = ui.ctx().cumulative_pass_nr();
-    let (column, grew) = ui.data_mut(|data| {
+    let (column, grew, stacked) = ui.data_mut(|data| {
         let column = data.get_temp_mut_or_default::<LabelColumn>(id);
         if column.pass != pass {
             column.previous = column.widest;
+            column.previous_overflow = column.overflow;
             column.widest = 0.0;
+            column.overflow = false;
             column.pass = pass;
         }
+        if width > limit {
+            column.overflow = true;
+            return (0.0, false, true);
+        }
         column.widest = column.widest.max(width);
+        let stacked = column.overflow || column.previous_overflow;
         (
             column.previous.max(column.widest).min(limit),
             width > column.previous,
+            stacked,
         )
     });
+    // The first row of a pass learns of a later row's overflow one pass late.
+    if ui.data(|data| {
+        data.get_temp::<LabelColumn>(id)
+            .is_some_and(|column| column.overflow != column.previous_overflow)
+    }) {
+        ui.ctx().request_repaint();
+    }
+    if stacked {
+        return None;
+    }
     if grew {
         ui.ctx().request_repaint();
     }

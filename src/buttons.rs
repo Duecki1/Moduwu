@@ -1,11 +1,7 @@
-use egui::{
-    self, Atoms, Color32, InnerResponse, IntoAtoms, Response, RichText, Stroke, Ui, Vec2, Widget,
-};
+use egui::{self, Atoms, Color32, InnerResponse, IntoAtoms, Response, Stroke, Ui, Vec2, Widget};
 
 use crate::icons::{paint_icon, Glyph, Icon};
-use crate::metrics::{
-    control_height, Metrics, FLOATING_ACTION_EDGE, FLOATING_ACTION_MARGIN, SPACE_SM,
-};
+use crate::metrics::{control_height, Metrics, SPACE_SM};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InteractionVisualState {
@@ -26,7 +22,7 @@ pub struct InteractionVisuals {
     pub foreground: Color32,
 }
 
-pub const fn interaction_visual_state(
+pub(crate) const fn interaction_visual_state(
     enabled: bool,
     selected: bool,
     active: bool,
@@ -48,7 +44,7 @@ pub const fn interaction_visual_state(
     }
 }
 
-pub fn interaction_visuals_for_flags(
+pub(crate) fn interaction_visuals_for_flags(
     ui: &Ui,
     enabled: bool,
     selected: bool,
@@ -124,19 +120,12 @@ impl Widget for PrimaryButton<'_> {
     }
 }
 
-/// Size of the icon of an [`icon_text`] label, in points.
+/// Size of the icon in a labelled button, in points.
 pub const BUTTON_ICON_SIZE: f32 = 16.0;
-/// Space between the icon and the text of an [`icon_text`] label, in points.
+/// Space between the icon and the text of a labelled button, in points.
 const BUTTON_ICON_GAP: f32 = 6.0;
 /// Space on either side of a labelled button's contents, in points.
 const BUTTON_PADDING_X: f32 = 11.0;
-
-/// A button label of `icon` at [`BUTTON_ICON_SIZE`] followed by `text`, for
-/// the labelled buttons ([`primary_action_button`], [`secondary_button`],
-/// [`toggle_button`]).
-pub fn icon_text<'a>(icon: &'a str, text: impl Into<egui::WidgetText>) -> Atoms<'a> {
-    (RichText::new(icon).size(BUTTON_ICON_SIZE), text.into()).into_atoms()
-}
 
 /// A labelled button of the control height, rounded like the other controls,
 /// with the padding and icon gap of the labelled buttons. The padding applies
@@ -192,6 +181,23 @@ pub(crate) fn paint_action(
         response,
         kind,
         action_surface(ui, response.rect),
+    );
+}
+
+/// Paints the `kind` surface of the large action `response`: the control
+/// height, like a text field beside it.
+pub(crate) fn paint_large_action(
+    ui: &Ui,
+    background: egui::layers::ShapeIdx,
+    response: &Response,
+    kind: ButtonKind,
+) {
+    paint_action_surface(
+        ui,
+        background,
+        response,
+        kind,
+        large_action_surface(ui, response.rect),
     );
 }
 
@@ -280,17 +286,9 @@ pub fn full_width_button(ui: &mut Ui, label: impl Into<egui::WidgetText>) -> Res
     toolbar_button(ui, label, ui.available_width().max(1.0))
 }
 
-/// A full-width add action: a rounded dashed outline around a plus glyph
-/// (`icon`) and `label`, centred. Hovering fills it and turns the outline
-/// solid. It is the one way to add an item to a list. Its height is the
-/// control height plus 4 points.
-pub fn dashed_button<'a>(ui: &mut Ui, icon: impl Into<Glyph<'a>>, label: &str) -> Response {
-    let height = control_height(ui) + 4.0;
-    dashed_button_with_height(ui, icon, label, height)
-}
-
-/// [`dashed_button`] `height` points tall, for denser lists such as a
-/// card's rows.
+/// A full-width add action `height` points tall: a rounded dashed outline
+/// around a plus glyph (`icon`) and `label`, centred. Hovering fills it and
+/// turns the outline solid. It is the one way to add an item to a list.
 pub fn dashed_button_with_height<'a>(
     ui: &mut Ui,
     icon: impl Into<Glyph<'a>>,
@@ -385,7 +383,7 @@ pub fn dashed_button_with_height<'a>(
     response
 }
 
-/// Size of a Phosphor icon in a [`dashed_button`], in points.
+/// Size of a Phosphor icon in a [`dashed_button_with_height`], in points.
 const DASHED_ICON_SIZE: f32 = 14.0;
 
 /// The outline of `rect` with corners rounded by `radius`, as points for a
@@ -409,10 +407,6 @@ fn rounded_outline(rect: egui::Rect, radius: f32) -> Vec<egui::Pos2> {
     points
 }
 
-pub fn tab_button(ui: &mut Ui, label: &str, selected: bool, width: f32) -> Response {
-    segmented_button(ui, RichText::new(label).strong(), selected, width)
-}
-
 pub fn segmented_button(
     ui: &mut Ui,
     label: impl Into<egui::WidgetText>,
@@ -428,7 +422,7 @@ pub fn segmented_button(
     show_action_button(ui, button, kind, Some(width))
 }
 
-pub fn toolbar_button(ui: &mut Ui, label: impl Into<egui::WidgetText>, width: f32) -> Response {
+fn toolbar_button(ui: &mut Ui, label: impl Into<egui::WidgetText>, width: f32) -> Response {
     let button = labelled_button(ui, label.into());
     show_action_button(ui, button, ButtonKind::Secondary, Some(width))
 }
@@ -667,33 +661,6 @@ pub(crate) fn with_alpha(color: Color32, alpha: u8) -> Color32 {
 
 /// Opacity of the accent filling a selected framed button.
 const SELECTED_FILL_ALPHA: u8 = 70;
-
-pub fn icon_button_enabled<'a>(
-    ui: &mut Ui,
-    enabled: bool,
-    glyph: impl Into<Glyph<'a>>,
-    size: Vec2,
-    tooltip: &str,
-) -> Response {
-    let glyph = glyph.into();
-    ui.add_enabled_ui(enabled, |ui| icon_button(ui, glyph, size, tooltip))
-        .inner
-}
-
-pub fn icon_toggle_button_enabled<'a>(
-    ui: &mut Ui,
-    enabled: bool,
-    glyph: impl Into<Glyph<'a>>,
-    selected: bool,
-    size: Vec2,
-    tooltip: &str,
-) -> Response {
-    let glyph = glyph.into();
-    ui.add_enabled_ui(enabled, |ui| {
-        icon_toggle_button(ui, glyph, selected, size, tooltip)
-    })
-    .inner
-}
 
 /// How a [`labelled_icon_button`] looks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -973,45 +940,6 @@ pub fn action_row<R>(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui) -> R) -> In
     })
 }
 
-pub fn floating_action_rect(bounds: egui::Rect) -> egui::Rect {
-    let size = Vec2::splat(FLOATING_ACTION_EDGE);
-    let inset = Vec2::splat(FLOATING_ACTION_MARGIN);
-    egui::Rect::from_min_size(bounds.right_bottom() - inset - size, size)
-}
-
-pub fn floating_action_button<'a>(
-    ui: &mut Ui,
-    rect: egui::Rect,
-    glyph: impl Into<Glyph<'a>>,
-    tooltip: &str,
-) -> Response {
-    let glyph = glyph.into();
-    let active = &ui.visuals().widgets.active;
-    let fill = active.weak_bg_fill;
-    let stroke = active.bg_stroke;
-    let corner_radius = active.corner_radius;
-    let icon_color = active.fg_stroke.color;
-    let response = ui
-        .put(
-            rect,
-            egui::Button::new("")
-                .min_size(rect.size())
-                .corner_radius(corner_radius)
-                .fill(fill)
-                .stroke(stroke),
-        )
-        .on_hover_text(tooltip);
-    let size = match glyph {
-        Glyph::Icon(_) => FLOATING_ACTION_EDGE * 0.4,
-        Glyph::Text(_) => FLOATING_ACTION_EDGE * 0.42,
-    };
-    glyph.paint(ui.painter(), response.rect.center(), size, icon_color);
-    response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::WidgetType::Button, response.enabled(), tooltip)
-    });
-    response
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1183,16 +1111,5 @@ mod tests {
             assert!(rects.iter().all(|rect| rect.right() <= 100.5), "{rects:?}");
             assert!(rects[2].top() > rects[0].top(), "{rects:?}");
         });
-    }
-
-    #[test]
-    fn floating_actions_use_platform_size_and_standard_inset() {
-        let bounds = egui::Rect::from_min_size(egui::pos2(10.0, 20.0), egui::vec2(300.0, 400.0));
-        let rect = floating_action_rect(bounds);
-        assert_eq!(rect.size(), egui::Vec2::splat(FLOATING_ACTION_EDGE));
-        assert_eq!(
-            rect.right_bottom(),
-            bounds.right_bottom() - egui::Vec2::splat(FLOATING_ACTION_MARGIN)
-        );
     }
 }

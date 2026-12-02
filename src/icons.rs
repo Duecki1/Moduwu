@@ -83,9 +83,6 @@ pub enum Icon {
     EyeSlash,
     Reset,
     Panel,
-    /// A frame split near its foot: shows or hides a bar along the bottom,
-    /// such as a filmstrip.
-    PanelBottom,
     Plus,
     Minus,
     Intersect,
@@ -173,7 +170,6 @@ impl Icon {
             Self::EyeSlash => bold::EYE_SLASH,
             Self::Reset => bold::ARROW_COUNTER_CLOCKWISE,
             Self::Panel => bold::SIDEBAR_SIMPLE,
-            Self::PanelBottom => bold::SPLIT_HORIZONTAL,
             Self::Plus => bold::PLUS,
             Self::Minus => bold::MINUS,
             Self::Intersect => bold::INTERSECT,

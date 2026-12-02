@@ -35,7 +35,7 @@ pub fn double_tapped(response: &Response) -> bool {
 
 /// [`double_tapped`] for a control whose parts share `id`, so that the two
 /// taps may land on different parts, such as a slider's track and handle.
-pub fn double_tapped_on(response: &Response, id: Id) -> bool {
+pub(crate) fn double_tapped_on(response: &Response, id: Id) -> bool {
     if !response.clicked() {
         return false;
     }

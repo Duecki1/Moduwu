@@ -20,23 +20,11 @@ pub struct TileSize {
 }
 
 impl TileSize {
-    /// For the few choices a picker leads with, two to a row.
-    pub const LARGE: Self = Self {
-        height: CONTROL_HEIGHT * 2.4,
-        icon: 30.0,
-        label: 13.0,
-    };
     /// The usual tile, three to a row.
     pub const MEDIUM: Self = Self {
         height: CONTROL_HEIGHT * 1.6,
         icon: 20.0,
         label: 11.5,
-    };
-    /// For the rarer choices, four to a row.
-    pub const SMALL: Self = Self {
-        height: CONTROL_HEIGHT * 1.3,
-        icon: 16.0,
-        label: 10.5,
     };
 }
 
@@ -223,7 +211,7 @@ pub fn picker_heading(ui: &mut Ui, label: &str) -> Response {
     response
 }
 
-/// Where a [`picker_popup`] opens.
+/// Where a [`Picker`] opens.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PickerPlacement {
     /// Below or above the button, on the side with more room, and at least
@@ -236,7 +224,7 @@ pub enum PickerPlacement {
 
 /// A picker: choices such as [`IconTile`]s that open from a button, with an
 /// optional title and close button above them and an optional fill. A choice closes
-/// it. [`picker_popup`] and [`picker_menu`] show one without a title or fill.
+/// it.
 #[must_use]
 pub struct Picker<'a> {
     min_width: f32,
@@ -373,32 +361,6 @@ impl<'a> Picker<'a> {
         })
         .flatten()
     }
-}
-
-/// Opens a picker when `button` is clicked: a popup at least `min_width`
-/// wide that scrolls when its contents are taller than the room on its side.
-/// `add_contents` draws the choices and returns the one clicked, which
-/// closes the popup. Returns that choice.
-pub fn picker_popup<R>(
-    button: &Response,
-    min_width: f32,
-    placement: PickerPlacement,
-    add_contents: impl FnOnce(&mut Ui) -> Option<R>,
-) -> Option<R> {
-    Picker::new(min_width, placement).show_popup(button, add_contents)
-}
-
-/// A picker that opens as menus do: [`picker_popup`] on pointer layouts, and
-/// on touch layouts a sheet rising from the bottom of the viewport, as wide
-/// as the viewport up to the sheets' limit. A choice closes either. Returns
-/// what `add_contents` picked.
-pub fn picker_menu<R>(
-    button: &Response,
-    min_width: f32,
-    placement: PickerPlacement,
-    add_contents: impl FnOnce(&mut Ui) -> Option<R>,
-) -> Option<R> {
-    Picker::new(min_width, placement).show_menu(button, add_contents)
 }
 
 /// A picker's title at the start of a row with a close button at its end,
