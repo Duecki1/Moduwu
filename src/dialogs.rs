@@ -95,7 +95,7 @@ pub fn request_initial_focus(response: &Response, focus_requested: &mut bool) {
     }
 }
 
-pub fn dialog_button_row<R>(
+pub(crate) fn dialog_button_row<R>(
     ui: &mut Ui,
     add_contents: impl FnOnce(&mut Ui) -> R,
 ) -> InnerResponse<R> {

@@ -202,29 +202,13 @@ fn paint_playback_badge(ui: &Ui, rect: Rect, paused: bool) {
     let radius = (rect.width().min(rect.height()) * 0.12).clamp(12.0, 28.0);
     let center = rect.center();
     painter.circle_filled(center, radius, Color32::from_black_alpha(150));
-    let glyph = radius * 0.45;
-    if paused {
-        painter.add(egui::Shape::convex_polygon(
-            vec![
-                center + egui::vec2(-glyph * 0.6, -glyph),
-                center + egui::vec2(glyph, 0.0),
-                center + egui::vec2(-glyph * 0.6, glyph),
-            ],
-            Color32::WHITE,
-            egui::Stroke::NONE,
-        ));
+    crate::icons::install(ui.ctx());
+    let icon = if paused {
+        crate::Icon::Play
     } else {
-        for x in [-glyph * 0.45, glyph * 0.45] {
-            painter.rect_filled(
-                Rect::from_center_size(
-                    center + egui::vec2(x, 0.0),
-                    egui::vec2(glyph * 0.45, glyph * 1.8),
-                ),
-                1.0,
-                Color32::WHITE,
-            );
-        }
-    }
+        crate::Icon::Pause
+    };
+    crate::Glyph::from(icon).paint(&painter, center, radius * 1.15, Color32::WHITE);
 }
 
 /// Every frame of a GIF or WebP image with how long it shows. A still image

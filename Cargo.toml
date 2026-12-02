@@ -1,6 +1,6 @@
 [package]
 name = "moduwu-design"
-version = "5.0.0"
+version = "8.0.0"
 edition = "2021"
 rust-version = "1.95.0"
 authors = ["Duecki <dueckis@dueckis.de>"]
@@ -10,6 +10,7 @@ description = "Moduwu Design: reusable egui themes, controls, and responsive lay
 
 [dependencies]
 egui = "0.36"
+egui-phosphor = { version = "0.14", default-features = false, features = ["bold"] }
 image = { version = "0.25", default-features = false, features = ["gif", "webp"] }
 
 [dev-dependencies]

@@ -3,10 +3,8 @@
 //! rises from the bottom of the viewport ([`crate::menu_sheet`]). The rows
 //! and submenus below lay themselves out for either.
 
-use egui::{
-    self, Align2, InnerResponse, Response, Sense, Stroke, StrokeKind, TextWrapMode, Ui, Widget,
-    WidgetText,
-};
+use crate::icons::Glyph;
+use egui::{self, InnerResponse, Response, Stroke, Ui, Widget, WidgetText};
 
 use crate::menu_sheet::{self, Row, Trailing};
 use crate::metrics::Metrics;
@@ -19,7 +17,7 @@ use crate::touch_hold::long_pressed;
 #[must_use = "add it to a menu with `ui.add`"]
 pub struct MenuItem<'a> {
     label: WidgetText,
-    icon: Option<&'a str>,
+    icon: Option<Glyph<'a>>,
     value: Option<String>,
     selected: Option<bool>,
     destructive: bool,
@@ -44,7 +42,7 @@ impl<'a> MenuItem<'a> {
     }
 
     /// Makes the row one of several choices, checked when `selected`: a check
-    /// mark before the label in a popup, after it in a sheet. The caller
+    /// mark after the label. The caller
     /// decides what a click selects, so a list can allow one choice or
     /// several, and whether it closes the menu.
     pub fn selected(mut self, selected: bool) -> Self {
@@ -52,10 +50,10 @@ impl<'a> MenuItem<'a> {
         self
     }
 
-    /// The glyph shown before the label in a sheet. The application supplies
-    /// it, so the design system does not depend on an icon font.
-    pub fn icon(mut self, glyph: &'a str) -> Self {
-        self.icon = Some(glyph);
+    /// The icon shown before the label: a Phosphor [`crate::Icon`]
+    /// or a glyph of the application's icon font.
+    pub fn icon(mut self, glyph: impl Into<Glyph<'a>>) -> Self {
+        self.icon = Some(glyph.into());
         self
     }
 
@@ -85,19 +83,8 @@ impl Widget for MenuItem<'_> {
         let response = if menu_sheet::tag(ui).is_some() {
             let trailing = selected.map_or(Trailing::Nothing, Trailing::Check);
             self.sheet_row(trailing).show(ui)
-        } else if let Some(mut selected) = selected {
-            popup_check_row(ui, self.label, &mut selected, false)
         } else {
-            let label = if self.destructive {
-                self.label.color(ui.visuals().error_fg_color)
-            } else {
-                self.label
-            };
-            let mut button = egui::Button::new(label);
-            if let Some(value) = self.value {
-                button = button.right_text(egui::RichText::new(value).weak());
-            }
-            ui.add(button)
+            popup_menu_item(ui, self)
         };
         response.widget_info(|| match selected {
             Some(selected) => egui::WidgetInfo::selected(
@@ -110,6 +97,52 @@ impl Widget for MenuItem<'_> {
         });
         response
     }
+}
+
+fn popup_menu_item(ui: &mut Ui, item: MenuItem<'_>) -> Response {
+    let MenuItem {
+        label,
+        icon,
+        value,
+        selected,
+        destructive,
+    } = item;
+    let label = if destructive {
+        label.color(ui.visuals().error_fg_color)
+    } else {
+        label
+    };
+    let mut button = egui::Button::new(()).left_text(label.clone());
+    let leading = ui.id().with("menu-icon");
+    let trailing = ui.id().with("menu-check");
+    let icon_size = egui::Vec2::splat(16.0);
+    if icon.is_some() {
+        button = egui::Button::new(()).left_text((label, egui::Atom::custom(leading, icon_size)));
+    }
+    if let Some(value) = value {
+        button = button.right_text(egui::RichText::new(value).weak());
+    }
+    if selected.is_some() {
+        button = button.right_text(egui::Atom::custom(trailing, icon_size));
+    }
+
+    let output = button.atom_ui(ui);
+    let interaction = ui.style().interact(&output.response);
+    let color = if destructive {
+        ui.visuals().error_fg_color
+    } else {
+        interaction.text_color()
+    };
+    for (id, rect) in output.custom_rects() {
+        if id == leading {
+            if let Some(icon) = icon {
+                icon.paint(ui.painter(), rect.center(), icon_size.x, color);
+            }
+        } else if id == trailing && selected == Some(true) {
+            menu_sheet::paint_check(ui, rect, color);
+        }
+    }
+    output.response
 }
 
 /// A row that opens a submenu: a cascading popup in a popup menu, a page with
@@ -125,7 +158,7 @@ pub fn submenu<R>(
     if let Some(tag) = menu_sheet::tag(ui) {
         return menu_sheet::submenu(ui, tag, item.sheet_row(Trailing::Chevron), add_contents);
     }
-    let arrow = egui::menu::SubMenuButton::RIGHT_ARROW;
+    let arrow = crate::Icon::CaretRight.glyph();
     let right_text = match &item.value {
         Some(value) => egui::RichText::new(format!("{value}  {arrow}")).weak(),
         None => egui::RichText::new(arrow),
@@ -143,26 +176,23 @@ pub fn submenu<R>(
 }
 
 /// The title of a menu, such as the name of the photo it acts on. A sheet
-/// shows it above its rows, as the finger that opened the menu covers what it
-/// pressed; a popup, which opens beside it, leaves it out.
+/// shows it in a fixed header with a close button, above its scrolling rows,
+/// as the finger that opened the menu covers what it pressed; a popup, which
+/// opens beside it, leaves it out. Add it anywhere in the menu's contents.
 pub fn menu_title(ui: &mut Ui, title: &str) {
-    if menu_sheet::tag(ui).is_some() {
-        menu_sheet::title(ui, title, false);
-    }
+    menu_sheet::title(ui, title);
 }
 
-/// The title of a menu whose options leave it open, such as filters. A sheet
-/// shows it with a close button, as none of its options closes it; a popup
-/// leaves it out and closes on a click outside.
+/// The title of a menu whose options leave it open, such as filters: the
+/// sheet's close button is how it closes. A popup leaves the title out and
+/// closes on a click outside. Shows as [`menu_title`] does.
 pub fn menu_title_with_close(ui: &mut Ui, title: &str) {
-    if menu_sheet::tag(ui).is_some() {
-        menu_sheet::title(ui, title, true);
-    }
+    menu_sheet::title(ui, title);
 }
 
 /// A menu row for an on/off option. Clicking it, or Space and Enter while it
 /// has focus, flips `value` and marks the response changed; assistive
-/// technology sees a checkbox. In a popup a check mark before the label shows
+/// technology sees a checkbox. In a popup a check mark after the label shows
 /// the value; in a sheet a switch after it does. The menu stays open, so the
 /// caller decides whether to close it.
 pub fn menu_checkbox_item(
@@ -183,134 +213,18 @@ pub fn menu_checkbox_item(
         }
         .show(ui)
     } else {
-        popup_check_row(ui, label, value, true)
+        let mut response = popup_menu_item(ui, MenuItem::new(label).selected(*value));
+        if response.clicked() {
+            *value = !*value;
+            response.mark_changed();
+        }
+        response
     };
     let (enabled, checked) = (ui.is_enabled(), *value);
     response.widget_info(|| {
         egui::WidgetInfo::selected(egui::WidgetType::Checkbox, enabled, checked, &text)
     });
     response
-}
-
-/// A popup's row with a check mark, when `checked` is set, before the label.
-/// A click flips `checked` when the row `toggles`.
-fn popup_check_row(ui: &mut Ui, label: WidgetText, checked: &mut bool, toggles: bool) -> Response {
-    let spacing = ui.spacing();
-    let (padding, check_edge, gap) = (
-        spacing.button_padding,
-        spacing.icon_width,
-        spacing.icon_spacing,
-    );
-    let galley = label.into_galley(
-        ui,
-        Some(TextWrapMode::Extend),
-        f32::INFINITY,
-        egui::TextStyle::Button,
-    );
-    let desired = egui::vec2(
-        padding.x * 2.0 + check_edge + gap + galley.size().x,
-        ui.spacing()
-            .interact_size
-            .y
-            .max(galley.size().y + padding.y * 2.0),
-    );
-    let (rect, mut response) = ui.allocate_at_least(desired, Sense::click());
-    if toggles && response.clicked() {
-        *checked = !*checked;
-        response.mark_changed();
-    }
-    let checked = *checked;
-    if !ui.is_rect_visible(rect) {
-        return response;
-    }
-
-    let visuals = ui.style().interact(&response);
-    let painter = ui.painter();
-    if response.hovered() || response.has_focus() {
-        painter.rect(
-            rect,
-            visuals.corner_radius,
-            visuals.weak_bg_fill,
-            visuals.bg_stroke,
-            StrokeKind::Inside,
-        );
-    }
-    let check = egui::Rect::from_center_size(
-        egui::pos2(rect.left() + padding.x + check_edge * 0.5, rect.center().y),
-        egui::Vec2::splat(check_edge),
-    );
-    if checked {
-        menu_sheet::paint_check(ui, check, visuals.text_color());
-    }
-    let text_pos = egui::pos2(check.right() + gap, rect.center().y - galley.size().y * 0.5);
-    painter.galley(text_pos, galley, visuals.text_color());
-    response
-}
-
-const OVERFLOW_INSET: f32 = 5.0;
-
-fn overflow_button_rect(anchor_rect: egui::Rect, edge: f32) -> egui::Rect {
-    egui::Rect::from_min_size(
-        egui::pos2(
-            anchor_rect.right() - edge - OVERFLOW_INSET,
-            anchor_rect.top() + OVERFLOW_INSET,
-        ),
-        egui::vec2(edge, edge),
-    )
-}
-
-fn overflow_button(
-    ui: &mut Ui,
-    anchor_rect: egui::Rect,
-    id: egui::Id,
-    edge: f32,
-    glyph: &str,
-) -> Response {
-    let button_rect = overflow_button_rect(anchor_rect, edge);
-    let touch_edge = ui
-        .spacing()
-        .interact_size
-        .x
-        .max(ui.spacing().interact_size.y)
-        .max(edge);
-    let hit_rect = egui::Rect::from_min_size(
-        egui::pos2(anchor_rect.right() - touch_edge, anchor_rect.top()),
-        egui::vec2(touch_edge, touch_edge),
-    )
-    .intersect(anchor_rect);
-    let response = ui.interact(hit_rect, id, Sense::click());
-    let visuals = ui.style().interact(&response);
-    let radius = (edge * 0.22).clamp(3.0, 7.0);
-    let painter = ui.painter_at(button_rect);
-    painter.rect_filled(button_rect, radius, visuals.weak_bg_fill);
-    painter.rect_stroke(button_rect, radius, visuals.bg_stroke, StrokeKind::Inside);
-    painter.text(
-        button_rect.center(),
-        Align2::CENTER_CENTER,
-        glyph,
-        egui::FontId::proportional(edge * 0.52),
-        visuals.fg_stroke.color,
-    );
-    response
-}
-
-/// A menu button in the top right corner of `anchor_rect`, such as a card:
-/// touch layouts have no right-click, so it opens the card's menu.
-///
-/// The glyph is supplied by the application so the design system does not depend on a
-/// particular icon font.
-pub fn overflow_menu<R>(
-    ui: &mut Ui,
-    anchor_rect: egui::Rect,
-    id: egui::Id,
-    edge: f32,
-    glyph: &str,
-    tooltip: &str,
-    add_contents: impl FnOnce(&mut Ui) -> R,
-) -> Response {
-    let response = overflow_button(ui, anchor_rect, id, edge, glyph);
-    dropdown_menu(&response, add_contents);
-    response.on_hover_text(tooltip)
 }
 
 /// The menu of `response`'s widget. A popup opens on a right-click; on touch
@@ -355,6 +269,13 @@ pub fn dropdown_menu<R>(response: &Response, add_contents: impl FnOnce(&mut Ui) 
 /// frameless while idle (selectable rows) keep their label in place on hover.
 pub(crate) fn menu_popup_style() -> egui::style::StyleModifier {
     egui::style::StyleModifier::new(|style: &mut egui::Style| {
+        style.visuals.window_fill = style
+            .visuals
+            .panel_fill
+            .lerp_to_gamma(style.visuals.faint_bg_color, 0.62);
+        style.spacing.menu_margin = egui::Margin::same(6);
+        style.spacing.item_spacing.y = 2.0;
+        style.spacing.button_padding = egui::vec2(10.0, 4.0);
         let idle = &mut style.visuals.widgets.inactive;
         idle.weak_bg_fill = egui::Color32::TRANSPARENT;
         idle.bg_stroke = Stroke::NONE;
@@ -364,39 +285,6 @@ pub(crate) fn menu_popup_style() -> egui::style::StyleModifier {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn overflow_button_stays_inside_anchor() {
-        let anchor = egui::Rect::from_min_size(egui::pos2(10.0, 20.0), egui::vec2(120.0, 80.0));
-        let button = overflow_button_rect(anchor, 22.0);
-
-        assert_eq!(button.size(), egui::vec2(22.0, 22.0));
-        assert_eq!(button.right(), anchor.right() - OVERFLOW_INSET);
-        assert_eq!(button.top(), anchor.top() + OVERFLOW_INSET);
-        assert!(anchor.contains(button.min));
-        assert!(anchor.contains(button.max));
-    }
-
-    #[test]
-    fn overflow_button_does_not_rewind_vertical_layout() {
-        egui::__run_test_ui(|ui| {
-            ui.spacing_mut().item_spacing.y = 2.0;
-            let (card_rect, _) =
-                ui.allocate_exact_size(egui::vec2(68.0, 72.0), egui::Sense::click());
-            let next_position = ui.next_widget_position();
-
-            let overflow =
-                overflow_button(ui, card_rect, egui::Id::new("test-overflow"), 22.0, "⋮");
-
-            assert_eq!(ui.next_widget_position(), next_position);
-            assert!(card_rect.contains(overflow.rect.min));
-            assert!(card_rect.contains(overflow.rect.max));
-
-            let (next_rect, _) =
-                ui.allocate_exact_size(egui::vec2(56.0, 62.0), egui::Sense::click());
-            assert!(next_rect.top() >= card_rect.bottom());
-        });
-    }
 
     #[test]
     fn menu_checkbox_items_flip_and_report_a_checkbox() {
@@ -445,11 +333,11 @@ mod tests {
     }
 
     #[test]
-    fn destructive_menu_items_keep_default_button_geometry() {
+    fn destructive_menu_items_keep_normal_row_geometry() {
         egui::__run_test_ui(|ui| {
             let (normal, destructive) = ui
                 .horizontal(|ui| {
-                    let normal = ui.button("Delete");
+                    let normal = ui.add(MenuItem::new("Delete"));
                     let destructive = ui.add(MenuItem::new("Delete").destructive());
                     (normal.rect.size(), destructive.rect.size())
                 })
@@ -499,7 +387,7 @@ mod tests {
         let row = Cell::new(Rect::NOTHING);
         let renamed = Cell::new(false);
         let mut show = |ui: &mut Ui| {
-            let photo = ui.allocate_response(egui::vec2(200.0, 100.0), Sense::click());
+            let photo = ui.allocate_response(egui::vec2(200.0, 100.0), egui::Sense::click());
             context_menu(&photo, |ui| {
                 let rename = ui.add(MenuItem::new("Rename").icon("R"));
                 row.set(rename.rect);
@@ -547,22 +435,25 @@ mod tests {
     #[test]
     fn a_title_close_button_closes_a_sheet() {
         let ctx = touch_context();
-        let (button, title_row) = (Cell::new(Rect::NOTHING), Cell::new(Rect::NOTHING));
+        let (button, rows) = (Cell::new(Rect::NOTHING), Cell::new(Rect::NOTHING));
         let mut show = |ui: &mut Ui| {
             let menu = ui.button("Menu");
             button.set(menu.rect);
             dropdown_menu(&menu, |ui| {
-                menu_title_with_close(ui, "Sort & filter");
-                title_row.set(ui.min_rect());
+                rows.set(ui.max_rect());
                 let mut checked = false;
                 menu_checkbox_item(ui, &mut checked, "Show only the RAW");
+                menu_title_with_close(ui, "Sort & filter");
             });
         };
         frame(&ctx, 0.0, Vec::new(), &mut show);
         tap(&ctx, 0.1, button.get().center(), &mut show);
+        // The header shows the title from the next frame, above the rows.
+        frame(&ctx, 0.2, Vec::new(), &mut show);
         assert!(menu_sheet_open(&ctx));
-        let row = title_row.get();
-        let close = egui::pos2(row.right() - row.height() * 0.5, row.center().y);
+        let (rows, height) = (rows.get(), Metrics::of(&ctx).control_height);
+        let header_bottom = rows.top() - ctx.global_style().spacing.item_spacing.y;
+        let close = egui::pos2(rows.right() - height * 0.5, header_bottom - height * 0.5);
         tap(&ctx, 0.3, close, &mut show);
         assert!(!menu_sheet_open(&ctx));
     }

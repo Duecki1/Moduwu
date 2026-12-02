@@ -36,6 +36,7 @@ pub struct NumberField<'a, Num: Numeric> {
     editing_decimals: usize,
     suffix: String,
     commit_on_finish: bool,
+    signed: bool,
     id_salt: Option<Id>,
 }
 
@@ -49,6 +50,7 @@ impl<'a, Num: Numeric + Copy> NumberField<'a, Num> {
             editing_decimals: 2,
             suffix: String::new(),
             commit_on_finish: false,
+            signed: false,
             id_salt: None,
         }
     }
@@ -85,6 +87,13 @@ impl<'a, Num: Numeric + Copy> NumberField<'a, Num> {
         self
     }
 
+    /// Show a plus sign before positive values, for values centred on zero.
+    /// A value that rounds to zero shows without a sign.
+    pub fn signed(mut self, signed: bool) -> Self {
+        self.signed = signed;
+        self
+    }
+
     /// A stable identity independent of the widget's position in the layout.
     pub fn id_salt(mut self, id_salt: impl egui::AsId) -> Self {
         self.id_salt = Some(Id::new(id_salt));
@@ -103,14 +112,16 @@ impl<'a, Num: Numeric + Copy> NumberField<'a, Num> {
         } else {
             self.decimals
         };
-        let mut response = ui.add(
-            DragValue::new(self.value)
-                .range(self.range)
-                .speed(self.speed)
-                .fixed_decimals(decimals)
-                .suffix(self.suffix)
-                .update_while_editing(!self.commit_on_finish),
-        );
+        let mut field = DragValue::new(self.value)
+            .range(self.range)
+            .speed(self.speed)
+            .fixed_decimals(decimals)
+            .suffix(self.suffix)
+            .update_while_editing(!self.commit_on_finish);
+        if self.signed {
+            field = field.custom_formatter(move |value, _| signed_text(value, decimals));
+        }
+        let mut response = ui.add(field);
         if stepped {
             response.mark_changed();
         }
@@ -127,9 +138,26 @@ impl<Num: Numeric + Copy> Widget for NumberField<'_, Num> {
     }
 }
 
+/// `value` with `decimals` decimals, a plus sign before a positive value and
+/// no sign on a value that rounds to zero.
+pub(crate) fn signed_text(value: f64, decimals: usize) -> String {
+    let text = format!("{value:.decimals$}");
+    let zero = text
+        .trim_start_matches(['-', '+'])
+        .chars()
+        .all(|character| character == '0' || character == '.');
+    if zero {
+        text.trim_start_matches('-').to_owned()
+    } else if value > 0.0 {
+        format!("+{text}")
+    } else {
+        text
+    }
+}
+
 /// The value change of one Up/Down step: 1 for integers, otherwise 0.2 % of
 /// the larger range endpoint and at least 0.01 (0.01 for ±5, 0.2 for ±100).
-pub fn arrow_step<Num: Numeric>(range: &RangeInclusive<Num>) -> f64 {
+pub(crate) fn arrow_step<Num: Numeric>(range: &RangeInclusive<Num>) -> f64 {
     if Num::INTEGRAL {
         return 1.0;
     }
@@ -140,7 +168,7 @@ pub fn arrow_step<Num: Numeric>(range: &RangeInclusive<Num>) -> f64 {
 /// Steps `value` by [`arrow_step`] when the widget `id` has focus and Up or
 /// Down is pressed or held; returns whether the value changed. Fractional
 /// values are rounded to hundredths.
-pub fn step_focused<Num: Numeric + Copy>(
+pub(crate) fn step_focused<Num: Numeric + Copy>(
     ui: &mut Ui,
     id: Id,
     value: &mut Num,

@@ -20,11 +20,9 @@ use std::ops::RangeInclusive;
 
 use egui::{self, emath::Numeric, Align, Align2, Color32, Layout, RichText, Sense, Stroke, Ui};
 
-use crate::buttons::interaction_visuals_for_flags;
 use crate::double_tap::{double_tapped, double_tapped_on};
 use crate::metrics::{Density, Metrics};
 use crate::number_field::NumberField;
-use crate::responsive::is_compact_portrait;
 use crate::value_entry::touch_value_entry;
 
 const TRACK_DRAG_THRESHOLD: f32 = 8.0;
@@ -41,10 +39,10 @@ const LIFT_OFF_WINDOW: f64 = 0.08;
 /// Largest horizontal movement in points within [`LIFT_OFF_WINDOW`] that is
 /// discarded on release.
 const LIFT_OFF_SLOP: f32 = 4.0;
-const COMPACT_ROW_GAP: f32 = 4.0;
-const COMPACT_ROW_BOTTOM_SPACE: f32 = 1.0;
-const COMPACT_LABEL_MIN_WIDTH: f32 = 76.0;
-const COMPACT_LABEL_MAX_WIDTH: f32 = 104.0;
+const COMPACT_ROW_GAP: f32 = 8.0;
+/// Space after the widest label of a one-line row's label column.
+const COMPACT_LABEL_END_SPACE: f32 = 4.0;
+const COMPACT_ROW_BOTTOM_SPACE: f32 = 0.0;
 const COMPACT_TRACK_MIN_WIDTH: f32 = 64.0;
 const GRADIENT_SEGMENTS: usize = 64;
 const SWATCH_RADIUS: f32 = 4.5;
@@ -52,16 +50,19 @@ const SWATCH_RADIUS: f32 = 4.5;
 /// Sizes of a [`Slider`]. By default they follow the [`Metrics`] in effect.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SliderMetrics {
-    /// Height of the label and value row; also the track row in compact layouts.
+    /// Height of the label and value row of a stacked layout.
     pub header_height: f32,
     pub value_field_width: f32,
     /// Height of the track row in stacked layouts.
     pub track_row_height: f32,
+    /// Height of a row holding label, track and value on one line.
+    pub one_line_height: f32,
     pub track_height: f32,
     pub handle_radius: f32,
     /// Radius of the area that grabs the handle rather than the track.
     pub handle_touch_radius: f32,
-    /// Vertical gap between the label row and the track.
+    /// Vertical gap between the label row and the track; negative where the
+    /// track row overlaps the label row.
     pub control_gap: f32,
     pub row_bottom_space: f32,
 }
@@ -81,32 +82,35 @@ impl SliderMetrics {
         Self::new(metrics.touch_layout, metrics.density)
     }
 
-    /// Slider sizes for touch or pointer input at `density`. Touch keeps the
-    /// label and value row at the control height so the value field stays a
-    /// finger-sized target; pointer layouts shrink it at compact density.
+    /// Slider sizes for touch or pointer input at `density`, laid out with no
+    /// vertical item spacing between rows. A stacked row is 44 pt: the label
+    /// centred 12 pt below its top, the track centred 32.5 pt below it. A
+    /// one-line row is 24 pt with a pointer and the 48 pt touch target on
+    /// touch layouts.
     pub const fn new(touch: bool, density: Density) -> Self {
-        let control_height = Metrics::new(touch, density).control_height;
-        let (header_height, value_field_width, track_row_height, control_gap, row_bottom_space) =
-            match (touch, density) {
-                (false, Density::Comfortable) => (control_height, 72.0, 28.0, 4.0, 7.0),
-                (false, Density::Compact) => (22.0, 56.0, 20.0, 0.0, 2.0),
-                (true, Density::Comfortable) => (control_height, 72.0, 28.0, 4.0, 7.0),
-                (true, Density::Compact) => (control_height, 60.0, 24.0, 2.0, 3.0),
-            };
+        let (value_field_width, one_line_height) = match (touch, density) {
+            (false, Density::Comfortable) => (72.0, 24.0),
+            (false, Density::Compact) => (46.0, 24.0),
+            (true, Density::Comfortable) => (72.0, 48.0),
+            (true, Density::Compact) => (60.0, 48.0),
+        };
         let handle_radius = match (touch, density) {
-            (true, _) => 8.0,
+            (true, _) => 9.0,
             (false, Density::Comfortable) => 7.0,
             (false, Density::Compact) => 6.0,
         };
         Self {
-            header_height,
+            header_height: 24.0,
             value_field_width,
-            track_row_height,
+            track_row_height: if touch { 27.0 } else { 23.0 },
+            one_line_height,
             track_height: 4.0,
             handle_radius,
             handle_touch_radius: 18.0,
-            control_gap,
-            row_bottom_space,
+            // The track row overlaps the label row by 3 pt, so the label
+            // sits 3 pt below the row's top and centres at 12 pt.
+            control_gap: -3.0,
+            row_bottom_space: 0.0,
         }
     }
 }
@@ -114,8 +118,7 @@ impl SliderMetrics {
 /// How [`Slider::show`] arranges the label, track and value field.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SliderLayout {
-    /// [`SliderLayout::Compact`] at compact density in portrait viewports
-    /// ([`crate::is_compact_portrait`]), otherwise stacked.
+    /// One row for touch or compact density when the full label fits.
     #[default]
     Auto,
     /// Label and value on one row, the full-width track below.
@@ -182,6 +185,7 @@ pub struct SliderResponse {
 /// A labelled numeric slider. See the [module documentation](self).
 #[must_use = "call `show` or `show_track` to render the slider"]
 pub struct Slider<'a, Num> {
+    id_salt: &'a str,
     label: &'a str,
     value: &'a mut Num,
     range: RangeInclusive<Num>,
@@ -193,13 +197,14 @@ pub struct Slider<'a, Num> {
     metrics: Option<SliderMetrics>,
     layout: SliderLayout,
     scale: SliderScale,
+    suffix: &'a str,
 }
 
 impl<'a, Num: Numeric + Copy> Slider<'a, Num> {
-    /// The label also identifies the widget, so it must be unique among its
-    /// siblings.
+    /// The label identifies the widget among its siblings by default.
     pub fn new(label: &'a str, value: &'a mut Num, range: RangeInclusive<Num>) -> Self {
         Self {
+            id_salt: label,
             label,
             value,
             range,
@@ -211,7 +216,21 @@ impl<'a, Num: Numeric + Copy> Slider<'a, Num> {
             metrics: None,
             layout: SliderLayout::Auto,
             scale: SliderScale::Linear,
+            suffix: "",
         }
+    }
+
+    /// A unit after the value where the number alone is unclear, such as
+    /// `"°"`, `" %"` or `" K"`.
+    pub fn suffix(mut self, suffix: &'a str) -> Self {
+        self.suffix = suffix;
+        self
+    }
+
+    /// Identifies the slider within its parent when the displayed label changes.
+    pub fn id_salt(mut self, salt: &'a str) -> Self {
+        self.id_salt = salt;
+        self
     }
 
     /// Decimal places shown and stored.
@@ -267,15 +286,17 @@ impl<'a, Num: Numeric + Copy> Slider<'a, Num> {
     /// Renders the labelled row and returns whether the value changed.
     pub fn show(self, ui: &mut Ui) -> bool {
         let compact = self.is_compact(ui);
+        let salt = self.id_salt;
         let (track, value, range) = self.split(ui.ctx());
+        let label_width = compact.then(|| compact_label_width(ui, &track)).flatten();
         let mut changed = false;
-        ui.push_id(track.label, |ui| {
+        ui.push_id(salt, |ui| {
             let control_width = ui.available_width().max(1.0);
             ui.vertical(|ui| {
                 ui.set_width(control_width);
                 ui.spacing_mut().item_spacing.y = track.metrics.control_gap;
-                if compact {
-                    changed = compact_row(ui, &track, value, range, control_width);
+                if let Some(label_width) = label_width {
+                    changed = compact_row(ui, &track, value, range, control_width, label_width);
                 } else {
                     changed = stacked_rows(ui, &track, value, range, control_width);
                 }
@@ -287,8 +308,9 @@ impl<'a, Num: Numeric + Copy> Slider<'a, Num> {
     /// Renders only the track at `width`.
     pub fn show_track(self, ui: &mut Ui, width: f32) -> SliderResponse {
         let compact = self.is_compact(ui);
+        let salt = self.id_salt;
         let (track, value, range) = self.split(ui.ctx());
-        ui.push_id(track.label, |ui| {
+        ui.push_id(salt, |ui| {
             track_widget(ui, &track, value, range, width, compact)
         })
         .inner
@@ -296,7 +318,10 @@ impl<'a, Num: Numeric + Copy> Slider<'a, Num> {
 
     fn is_compact(&self, ui: &Ui) -> bool {
         match self.layout {
-            SliderLayout::Auto => is_compact_portrait(ui),
+            SliderLayout::Auto => {
+                let metrics = Metrics::of(ui.ctx());
+                metrics.touch_layout || metrics.density.is_compact()
+            }
             SliderLayout::Stacked => false,
             SliderLayout::Compact => true,
         }
@@ -318,6 +343,7 @@ impl<'a, Num: Numeric + Copy> Slider<'a, Num> {
             gradient: self.gradient,
             metrics: self.metrics.unwrap_or_else(|| SliderMetrics::of(ctx)),
             scale,
+            suffix: self.suffix,
         };
         (options, self.value, self.range)
     }
@@ -332,11 +358,51 @@ struct TrackOptions<'a> {
     gradient: Option<Box<dyn Fn(f32) -> Color32 + 'a>>,
     metrics: SliderMetrics,
     scale: SliderScale,
+    suffix: &'a str,
 }
 
 impl TrackOptions<'_> {
     fn reset<Num: Numeric + Copy>(&self, value: &mut Num) -> bool {
         set_reset_value(value, self.reset_value)
+    }
+
+    fn value_style(&self) -> ValueStyle<'_> {
+        ValueStyle {
+            decimals: self.decimals,
+            step: self.step,
+            reset_value: Some(self.reset_value),
+            suffix: self.suffix,
+        }
+    }
+}
+
+/// How a slider's value field shows its value.
+#[derive(Clone, Copy)]
+pub(crate) struct ValueStyle<'a> {
+    pub(crate) decimals: usize,
+    /// Value change per dragged point.
+    pub(crate) step: f64,
+    /// The value reset sets. The value shows in the strong text colour while
+    /// it differs, in the weak one at it; without one, in the normal colour.
+    pub(crate) reset_value: Option<f64>,
+    /// A unit after the value.
+    pub(crate) suffix: &'a str,
+}
+
+impl ValueStyle<'_> {
+    /// The text colour of `value`: strong once edited, weak at its reset.
+    fn color(self, visuals: &egui::Visuals, value: f64) -> Color32 {
+        match self.reset_value {
+            Some(reset) => {
+                let tolerance = 0.5 * 10_f64.powi(-(self.decimals as i32));
+                if (value - reset).abs() < tolerance {
+                    visuals.weak_text_color()
+                } else {
+                    visuals.strong_text_color()
+                }
+            }
+            None => visuals.text_color(),
+        }
     }
 }
 
@@ -346,12 +412,14 @@ fn compact_row<Num: Numeric + Copy>(
     value: &mut Num,
     range: RangeInclusive<Num>,
     control_width: f32,
+    label_width: f32,
 ) -> bool {
     let metrics = track.metrics;
     let mut changed = false;
-    let (label_width, track_width) = compact_widths(control_width, metrics.value_field_width);
+    let track_width =
+        control_width - label_width - metrics.value_field_width - 2.0 * COMPACT_ROW_GAP;
     ui.allocate_ui_with_layout(
-        egui::vec2(control_width, metrics.header_height),
+        egui::vec2(control_width, metrics.one_line_height),
         Layout::left_to_right(Align::Center),
         |ui| {
             ui.spacing_mut().item_spacing.x = COMPACT_ROW_GAP;
@@ -367,9 +435,9 @@ fn compact_row<Num: Numeric + Copy>(
                 track.label,
                 value,
                 range,
-                track.decimals,
-                track.step,
+                track.value_style(),
                 metrics,
+                metrics.one_line_height,
             );
             changed |= value_changed;
             if double_tapped(&value_response) {
@@ -416,9 +484,9 @@ fn stacked_rows<Num: Numeric + Copy>(
                     track.label,
                     value,
                     range.clone(),
-                    track.decimals,
-                    track.step,
+                    track.value_style(),
                     metrics,
+                    metrics.header_height,
                 );
                 changed |= value_changed;
                 if double_tapped(&value_response) {
@@ -433,13 +501,80 @@ fn stacked_rows<Num: Numeric + Copy>(
     changed
 }
 
-/// Label and track widths of a compact row; the value field takes the rest.
-fn compact_widths(control_width: f32, value_field_width: f32) -> (f32, f32) {
-    let usable_width = (control_width - value_field_width - COMPACT_ROW_GAP * 2.0).max(2.0);
-    let label_width = (control_width * 0.27)
-        .clamp(COMPACT_LABEL_MIN_WIDTH, COMPACT_LABEL_MAX_WIDTH)
-        .min((usable_width - COMPACT_TRACK_MIN_WIDTH).max(1.0));
-    (label_width, (usable_width - label_width).max(1.0))
+/// Width measured by sibling sliders in their parent UI. Reading the last
+/// pass lets the first row align to a longer label drawn later in the section.
+/// When one label of the section is too long for a one-line row, every row of
+/// the section stacks, so the section reads in one layout.
+#[derive(Clone, Copy, Default)]
+struct LabelColumn {
+    pass: u64,
+    previous: f32,
+    widest: f32,
+    previous_overflow: bool,
+    overflow: bool,
+}
+
+fn compact_label_width(ui: &Ui, track: &TrackOptions<'_>) -> Option<f32> {
+    let available = ui.available_width();
+    let limit = (available * 0.45).min(
+        available
+            - track.metrics.value_field_width
+            - COMPACT_TRACK_MIN_WIDTH
+            - 2.0 * COMPACT_ROW_GAP,
+    );
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let text = ui
+        .painter()
+        .layout_no_wrap(track.label.to_owned(), font, ui.visuals().text_color());
+    let width = text.size().x.ceil()
+        + COMPACT_LABEL_END_SPACE
+        + if track.accent.is_some() { 15.0 } else { 0.0 };
+    let id = ui.id().with("slider-label-column");
+    let pass = ui.ctx().cumulative_pass_nr();
+    let (column, grew, stacked) = ui.data_mut(|data| {
+        let column = data.get_temp_mut_or_default::<LabelColumn>(id);
+        if column.pass != pass {
+            column.previous = column.widest;
+            column.previous_overflow = column.overflow;
+            column.widest = 0.0;
+            column.overflow = false;
+            column.pass = pass;
+        }
+        if width > limit {
+            column.overflow = true;
+            return (0.0, false, true);
+        }
+        column.widest = column.widest.max(width);
+        let stacked = column.overflow || column.previous_overflow;
+        (
+            column.previous.max(column.widest).min(limit),
+            width > column.previous,
+            stacked,
+        )
+    });
+    // The first row of a pass learns of a later row's overflow one pass late.
+    if ui.data(|data| {
+        data.get_temp::<LabelColumn>(id)
+            .is_some_and(|column| column.overflow != column.previous_overflow)
+    }) {
+        ui.ctx().request_repaint();
+    }
+    if stacked {
+        return None;
+    }
+    if grew {
+        ui.ctx().request_repaint();
+    }
+    Some(column)
+}
+
+/// The colour of a plain track: a blend from the panel towards the text
+/// colour that keeps about 3:1 against the panel.
+fn track_color(visuals: &egui::Visuals) -> Color32 {
+    visuals.panel_fill.lerp_to_gamma(
+        visuals.text_color(),
+        if visuals.dark_mode { 0.42 } else { 0.55 },
+    )
 }
 
 fn paint_swatch(painter: &egui::Painter, center: egui::Pos2, accent: Color32) {
@@ -459,7 +594,7 @@ fn compact_label(
     metrics: SliderMetrics,
 ) -> egui::Response {
     let (rect, response) =
-        ui.allocate_exact_size(egui::vec2(width, metrics.header_height), Sense::click());
+        ui.allocate_exact_size(egui::vec2(width, metrics.one_line_height), Sense::click());
     let painter = ui.painter_at(rect);
     let mut text_x = rect.left();
     if let Some(accent) = accent {
@@ -492,44 +627,78 @@ pub(crate) fn value_field<Num: Numeric + Copy>(
     label: &str,
     value: &mut Num,
     range: RangeInclusive<Num>,
-    decimals: usize,
-    step: f64,
+    style: ValueStyle<'_>,
     metrics: SliderMetrics,
+    height: f32,
 ) -> (egui::Response, bool) {
-    let size = egui::vec2(metrics.value_field_width, metrics.header_height);
-    if ui.input(|input| input.has_touch_screen()) {
-        let readout = touch_value_readout(ui, label, value.to_f64(), decimals, size);
+    let ValueStyle {
+        decimals,
+        step,
+        suffix,
+        ..
+    } = style;
+    // A range centred on zero shows the sign of positive values too.
+    let signed = range.start().to_f64() < 0.0 && range.end().to_f64() > 0.0;
+    let color = style.color(ui.visuals(), value.to_f64());
+    let size = egui::vec2(metrics.value_field_width, height);
+    if Metrics::of(ui.ctx()).touch_layout || ui.input(|input| input.has_touch_screen()) {
+        let text = if signed {
+            crate::number_field::signed_text(value.to_f64(), decimals)
+        } else {
+            format!("{:.decimals$}", value.to_f64())
+        } + suffix;
+        let readout = touch_value_readout(ui, label, &text, color, size);
         let changed = touch_value_entry(ui, &readout, label, value, range, decimals);
         return (readout, changed);
     }
-    ui.allocate_ui_with_layout(
-        size,
-        Layout::centered_and_justified(ui.layout().main_dir()),
-        |ui| {
-            // A compact header row is shorter than a control; fit the field
-            // to it instead of letting the field's minimum size overflow it.
-            let spacing = ui.spacing_mut();
-            if size.y < spacing.interact_size.y {
-                spacing.interact_size.y = size.y;
-                spacing.button_padding.y = spacing.button_padding.y.min(2.0);
-            }
-            let response = ui.add(
-                NumberField::new(value, range)
-                    .speed(step)
-                    .decimals(decimals),
-            );
-            let changed = response.changed();
-            (response, changed)
-        },
-    )
-    .inner
+    // The field keeps its full width in the row; the number sits at its
+    // right end.
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    let mut field_ui = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(rect)
+            .layout(Layout::right_to_left(Align::Center)),
+    );
+    {
+        let ui = &mut field_ui;
+        // A compact header row is shorter than a control; fit the field
+        // to it instead of letting the field's minimum size overflow it.
+        ui.visuals_mut().button_frame = false;
+        ui.visuals_mut().override_text_color = Some(color);
+        // Plain text flush with the row's right edge until it is
+        // clicked; while editing, a field of the full width.
+        // `NumberField` takes the next automatic ID.
+        let editing = ui.memory(|memory| memory.has_focus(ui.next_auto_id()));
+        let spacing = ui.spacing_mut();
+        if editing {
+            spacing.interact_size.x = size.x;
+        } else {
+            spacing.interact_size.x = 0.0;
+            spacing.button_padding.x = 0.0;
+        }
+        if size.y < spacing.interact_size.y {
+            spacing.interact_size.y = size.y;
+            spacing.button_padding.y = spacing.button_padding.y.min(2.0);
+        }
+        let response = ui.add(
+            // A readout keeps its precision while not being edited.
+            NumberField::new(value, range)
+                .speed(step)
+                .decimals(decimals)
+                .editing_decimals(decimals)
+                .signed(signed)
+                .suffix(suffix),
+        );
+        let changed = response.changed();
+        (response, changed)
+    }
 }
 
 fn touch_value_readout(
     ui: &mut Ui,
     label: &str,
-    value: f64,
-    decimals: usize,
+    text: &str,
+    color: Color32,
     size: egui::Vec2,
 ) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
@@ -542,19 +711,20 @@ fn touch_value_readout(
     });
     let visuals = ui.style().interact(&response);
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, visuals.corner_radius, visuals.bg_fill);
-    painter.rect_stroke(
-        rect,
-        visuals.corner_radius,
-        visuals.bg_stroke,
-        egui::StrokeKind::Inside,
-    );
+    if response.has_focus() {
+        painter.rect_stroke(
+            rect,
+            visuals.corner_radius,
+            visuals.bg_stroke,
+            egui::StrokeKind::Inside,
+        );
+    }
     painter.text(
-        rect.center(),
-        Align2::CENTER_CENTER,
-        format!("{value:.decimals$}"),
-        egui::TextStyle::Monospace.resolve(ui.style()),
-        visuals.fg_stroke.color,
+        rect.right_center(),
+        Align2::RIGHT_CENTER,
+        text,
+        egui::TextStyle::Body.resolve(ui.style()),
+        color,
     );
     response
 }
@@ -576,7 +746,7 @@ fn track_widget<Num: Numeric + Copy>(
     let fraction = scale.fraction(value.to_f64(), start, end) as f32;
 
     let row_height = if compact {
-        metrics.header_height
+        metrics.one_line_height
     } else {
         metrics.track_row_height
     };
@@ -781,7 +951,6 @@ fn track_widget<Num: Numeric + Copy>(
         || (track_response.is_pointer_button_down_on()
             && press_origin.is_some_and(|origin| rect.contains(origin)));
     let hovered = track_response.hovered() || handle_response.hovered();
-    let interaction = interaction_visuals_for_flags(ui, enabled, false, active, hovered, focused);
 
     let painter = ui.painter();
     let track_radius = metrics.track_height * 0.5;
@@ -792,11 +961,7 @@ fn track_widget<Num: Numeric + Copy>(
     if let Some(color_at) = gradient {
         paint_gradient_track(painter, track_rect, track_radius, color_at);
     } else {
-        painter.rect_filled(
-            track_rect,
-            track_radius,
-            ui.visuals().widgets.inactive.bg_fill,
-        );
+        painter.rect_filled(track_rect, track_radius, track_color(ui.visuals()));
     }
     // Only a linear range can contain zero (see `Slider::split`).
     let bipolar = start < 0.0 && end > 0.0;
@@ -822,20 +987,61 @@ fn track_widget<Num: Numeric + Copy>(
     if bipolar {
         painter.vline(
             fill_origin,
-            (track_rect.center().y - 5.0)..=(track_rect.center().y + 5.0),
-            Stroke::new(1.0, Color32::from_white_alpha(75)),
+            (track_rect.center().y - 6.0)..=(track_rect.center().y + 6.0),
+            Stroke::new(1.5, track_color(ui.visuals())),
         );
     }
-    painter.circle_filled(
+    // A light thumb with a thin dark edge, so it reads over the track and
+    // its fill in every theme; hovering or dragging adds an accent halo.
+    if enabled && (hovered || active || focused) {
+        painter.circle_filled(
+            handle_center,
+            metrics.handle_radius + 5.0,
+            ui.visuals().selection.bg_fill.gamma_multiply(0.24),
+        );
+    }
+    let (thumb_fill, thumb_edge) = if ui.visuals().dark_mode {
+        (Color32::from_gray(232), Color32::from_gray(60))
+    } else {
+        (Color32::WHITE, Color32::from_gray(140))
+    };
+    let thumb_fill = visual_accent.unwrap_or(thumb_fill);
+    let (thumb_fill, thumb_edge) = if enabled {
+        (thumb_fill, thumb_edge)
+    } else {
+        (
+            thumb_fill.gamma_multiply(0.4),
+            thumb_edge.gamma_multiply(0.4),
+        )
+    };
+    painter.circle(
         handle_center,
         metrics.handle_radius,
-        visual_accent.unwrap_or(interaction.fill),
+        thumb_fill,
+        Stroke::new(1.0, thumb_edge),
     );
-    painter.circle_stroke(
-        handle_center,
-        metrics.handle_radius,
-        Stroke::new(1.0, interaction.foreground),
-    );
+
+    if let Some(position) = pointer_pos.filter(|_| touch && drag_active) {
+        let painter = ui
+            .ctx()
+            .layer_painter(egui::LayerId::new(egui::Order::Tooltip, drag_id));
+        let text = painter.layout_no_wrap(
+            format!("{current:.decimals$}"),
+            egui::TextStyle::Body.resolve(ui.style()),
+            ui.visuals().text_color(),
+        );
+        let size = text.size() + egui::vec2(16.0, 8.0);
+        let bounds = ui.ctx().content_rect();
+        let origin = position - egui::vec2(size.x * 0.5, 32.0 + size.y);
+        let origin = origin.min(bounds.max - size).max(bounds.min);
+        let rect = egui::Rect::from_min_size(origin, size);
+        painter.rect_filled(rect, 6.0, ui.visuals().window_fill);
+        painter.galley(
+            rect.min + egui::vec2(8.0, 4.0),
+            text,
+            ui.visuals().text_color(),
+        );
+    }
 
     track_response
         .union(handle_response)
@@ -1373,26 +1579,11 @@ mod tests {
     }
 
     #[test]
-    fn compact_row_uses_the_available_width() {
-        for metrics in [SliderMetrics::DESKTOP, SliderMetrics::ANDROID] {
-            let width = 360.0;
-            let (label, track) = compact_widths(width, metrics.value_field_width);
-            let total = label + track + metrics.value_field_width + COMPACT_ROW_GAP * 2.0;
-            assert!((total - width).abs() < 0.001);
-            assert!(track >= COMPACT_TRACK_MIN_WIDTH);
-        }
-    }
-
-    #[test]
-    fn header_row_keeps_the_platform_touch_target() {
-        assert_eq!(
-            SliderMetrics::DESKTOP.header_height,
-            Metrics::DESKTOP.control_height
-        );
+    fn one_line_row_keeps_the_platform_touch_target() {
         for density in [Density::Comfortable, Density::Compact] {
-            assert_eq!(
-                SliderMetrics::new(true, density).header_height,
-                Metrics::new(true, density).control_height
+            assert!(
+                SliderMetrics::new(true, density).one_line_height
+                    >= Metrics::new(true, density).control_height
             );
         }
         const { assert!(SliderMetrics::ANDROID.handle_radius >= SliderMetrics::DESKTOP.handle_radius) };
@@ -1406,8 +1597,10 @@ mod tests {
                 + metrics.track_row_height
                 + metrics.row_bottom_space
         };
+        // Compact density puts label, track and value on one row.
         let compact = SliderMetrics::new(false, Density::Compact);
-        assert!(row(compact) < row(SliderMetrics::DESKTOP) * 0.7);
+        let one_row = compact.header_height + compact.row_bottom_space;
+        assert!(one_row < row(SliderMetrics::DESKTOP) * 0.7);
         assert!(compact.handle_radius * 2.0 <= compact.track_row_height);
     }
 

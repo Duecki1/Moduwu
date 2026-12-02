@@ -1,11 +1,11 @@
 //! Controls for picking among a few options: segmented controls and chips.
 
-use egui::{self, Color32, Response, Sense, Stroke, StrokeKind, TextWrapMode, Ui};
+use egui::{self, Response, Sense, Stroke, StrokeKind, TextWrapMode, Ui};
 
-use crate::metrics::{control_height, CARD_RADIUS};
+use crate::metrics::{control_height, Metrics};
 
 /// Gap between the track and the highlight of the selected segment.
-const SEGMENT_INSET: f32 = 2.0;
+const SEGMENT_INSET: f32 = 3.0;
 
 /// One choice among a few options, drawn as a single rounded track of equal
 /// segments with a highlight that slides to the selected one.
@@ -82,20 +82,18 @@ pub fn segmented_control<T: PartialEq + Copy>(
 
     let visuals = ui.visuals();
     let painter = ui.painter();
-    let inner_radius = (CARD_RADIUS - SEGMENT_INSET).max(0.0);
-    painter.rect(
-        rect,
-        CARD_RADIUS,
-        visuals.widgets.inactive.bg_fill,
-        visuals.widgets.inactive.bg_stroke,
-        StrokeKind::Inside,
-    );
+    let track = crate::buttons::action_surface(ui, rect);
+    let radius = Metrics::of(ui.ctx()).control_radius();
+    let inner_radius = (radius - SEGMENT_INSET).max(2.0);
+    let painted_segment =
+        |segment| crate::buttons::action_surface(ui, segment).shrink(SEGMENT_INSET);
+    painter.rect_filled(track, radius, visuals.widgets.inactive.weak_bg_fill);
     for (index, segment) in segments.iter().enumerate() {
         if segment.hovered() && selected != Some(index) {
             painter.rect_filled(
-                segment_rect(index).shrink(SEGMENT_INSET),
+                painted_segment(segment_rect(index)),
                 inner_radius,
-                visuals.widgets.hovered.bg_fill,
+                visuals.widgets.hovered.weak_bg_fill,
             );
         }
     }
@@ -105,18 +103,18 @@ pub fn segmented_control<T: PartialEq + Copy>(
             selected as f32,
             ui.style().animation_time,
         );
-        let highlight = egui::Rect::from_min_size(
+        let highlight = painted_segment(egui::Rect::from_min_size(
             rect.min + egui::vec2(segment_width * position, 0.0),
             egui::vec2(segment_width, height),
-        )
-        .shrink(SEGMENT_INSET);
-        painter.rect_filled(highlight, inner_radius, visuals.selection.bg_fill);
+        ));
+        let fill = crate::buttons::with_alpha(visuals.selection.bg_fill, 140);
+        painter.rect_filled(highlight, inner_radius, fill);
     }
-    let padding = ui.spacing().button_padding.x;
+    let padding = ui.spacing().button_padding.x.min(6.0);
     for (index, (_, label)) in options.iter().enumerate() {
         let segment = segment_rect(index);
         let color = if selected == Some(index) {
-            visuals.selection.stroke.color
+            visuals.strong_text_color()
         } else {
             visuals.widgets.inactive.text_color()
         };
@@ -126,12 +124,16 @@ pub fn segmented_control<T: PartialEq + Copy>(
             (segment.width() - padding * 2.0).max(1.0),
             egui::TextStyle::Button,
         );
-        painter.galley(segment.center() - galley.size() * 0.5, galley, color);
+        painter.with_clip_rect(segment).galley(
+            segment.center() - galley.size() * 0.5,
+            galley,
+            color,
+        );
     }
     for (index, segment) in segments.iter().enumerate() {
         if segment.has_focus() {
             painter.rect_stroke(
-                segment_rect(index).shrink(SEGMENT_INSET),
+                painted_segment(segment_rect(index)),
                 inner_radius,
                 Stroke::new(1.5, visuals.widgets.active.bg_stroke.color),
                 StrokeKind::Inside,
@@ -141,29 +143,19 @@ pub fn segmented_control<T: PartialEq + Copy>(
     response
 }
 
-/// A pill-shaped selectable option for filters and quick choices, grouped in
-/// an [`crate::action_row`]. Unselected chips are outlined and selected chips
-/// filled with the accent. The response reports the selected state; the
-/// caller decides what a click selects, so a row can allow one choice or
-/// several.
+/// A compact choice for filters and quick options. The selected state is
+/// tinted. The caller decides which choices a click selects.
 pub fn chip(ui: &mut Ui, label: impl Into<egui::WidgetText>, selected: bool) -> Response {
     let height = control_height(ui);
     let button = egui::Button::new(label.into())
         .selected(selected)
-        .frame(true)
-        .corner_radius(height * 0.5)
         .min_size(egui::vec2(height, height));
-    // Outlined while idle in panels and menus alike; menus drop the idle
-    // border of other buttons.
-    let border = ui.visuals().widgets.noninteractive.bg_stroke;
-    crate::buttons::with_idle_visuals(
-        ui,
-        |idle| {
-            idle.bg_stroke = border;
-            idle.weak_bg_fill = Color32::TRANSPARENT;
-        },
-        |ui| ui.add(button),
-    )
+    let kind = if selected {
+        crate::ButtonKind::Selected
+    } else {
+        crate::ButtonKind::Secondary
+    };
+    crate::buttons::show_action_button(ui, button, kind, None)
 }
 
 #[cfg(test)]

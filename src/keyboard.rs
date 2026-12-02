@@ -21,7 +21,7 @@ pub fn set_keyboard_inset(ctx: &Context, points: f32) {
 }
 
 /// Height of the viewport covered by the on-screen keyboard, in points.
-pub fn keyboard_inset(ctx: &Context) -> f32 {
+pub(crate) fn keyboard_inset(ctx: &Context) -> f32 {
     ctx.data(|data| data.get_temp::<f32>(keyboard_inset_id()))
         .unwrap_or(0.0)
 }
