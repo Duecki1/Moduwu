@@ -19,6 +19,7 @@ use crate::icons::{paint_icon, Glyph, Icon};
 use crate::keyboard::unobscured_content_rect;
 use crate::metrics::{control_height, Metrics, SPACE_SM};
 use crate::modal_dialog::{backdrop_color, sheet_frame, SHEET_MAX_HEIGHT_FRACTION};
+use crate::scroll_fade::ScrollFade;
 use crate::switch::{paint_switch, track_size};
 
 /// A row's height: a comfortable touch target.
@@ -338,7 +339,7 @@ fn show_page<R>(
                     .max_height(rows_height)
                     .min_scrolled_height(rows_height)
                     .auto_shrink([false, true])
-                    .show(ui, |ui| {
+                    .show_faded(ui, |ui| {
                         // Rows are a plain list: a divider between groups
                         // is only a little space.
                         ui.visuals_mut().widgets.noninteractive.bg_stroke = egui::Stroke::NONE;

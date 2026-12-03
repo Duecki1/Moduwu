@@ -10,6 +10,7 @@ use egui::{InnerResponse, Sense, Ui, Vec2};
 use crate::dialogs::{footer_reserve, DialogWindow};
 use crate::metrics::{SPACE_MD, SPACE_SM};
 use crate::responsive::ScreenLayout;
+use crate::scroll_fade::ScrollFade;
 
 /// The controls column of a landscape preview dialog.
 const CONTROLS_WIDTH: std::ops::RangeInclusive<f32> = 260.0..=360.0;
@@ -120,7 +121,7 @@ pub(crate) fn preview_body(
             .id_salt("preview-dialog-controls")
             .max_height(layout.controls_max_height)
             .auto_shrink([false, true])
-            .show(ui, add_controls);
+            .show_faded(ui, add_controls);
         output.content_size.y > output.inner_rect.height() + 0.5
     };
     if layout.landscape {

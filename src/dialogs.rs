@@ -3,6 +3,7 @@ use egui::{self, InnerResponse, Response, Ui};
 use crate::buttons::{destructive_button, primary_action_button, secondary_button};
 use crate::forms::singleline_text_edit;
 use crate::metrics::{control_height, Metrics, SPACE_SM, SPACE_XS, WINDOW_MARGIN};
+use crate::scroll_fade::ScrollFade;
 
 pub const DIALOG_WIDTH_NARROW: f32 = 360.0;
 pub const DIALOG_WIDTH_FORM: f32 = 420.0;
@@ -259,7 +260,7 @@ impl DialogWindow {
             egui::ScrollArea::vertical()
                 .max_height(max_body_height)
                 .auto_shrink([false, true])
-                .show(ui, add_contents)
+                .show_faded(ui, add_contents)
                 .inner
         })
     }
@@ -283,7 +284,7 @@ impl DialogWindow {
             let body = egui::ScrollArea::vertical()
                 .max_height((max_body_height - footer_reserve).max(1.0))
                 .auto_shrink([false, true])
-                .show(ui, add_body)
+                .show_faded(ui, add_body)
                 .inner;
             add_footer(ui);
             body

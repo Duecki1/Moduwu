@@ -152,6 +152,15 @@ pub enum Icon {
     Folder,
     /// How a grid of thumbnails is laid out.
     Grid,
+    /// Picks another random variation.
+    Shuffle,
+    /// Brings files into the app.
+    Import,
+    /// A set of colour swatches, such as a channel mixer.
+    Swatches,
+    /// Merges focus steps into one sharp image.
+    FocusStack,
+    Panorama,
 }
 
 impl Icon {
@@ -241,6 +250,11 @@ impl Icon {
             Self::Share => bold::SHARE_NETWORK,
             Self::Folder => bold::FOLDER_OPEN,
             Self::Grid => bold::SQUARES_FOUR,
+            Self::Shuffle => bold::SHUFFLE,
+            Self::Import => bold::DOWNLOAD_SIMPLE,
+            Self::Swatches => bold::SWATCHES,
+            Self::FocusStack => bold::CROSSHAIR_SIMPLE,
+            Self::Panorama => bold::PANORAMA,
         }
     }
 }

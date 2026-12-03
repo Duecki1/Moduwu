@@ -22,7 +22,7 @@ use eframe::egui::{
 };
 use moduwu_design::{
     combo_box, dropdown_menu, paint_icon, segmented_control, Density, Design, Icon, MenuItem,
-    Metrics, Palette, Theme,
+    Metrics, Palette, ScrollFade, Theme,
 };
 
 fn main() -> eframe::Result {
@@ -1517,7 +1517,7 @@ impl Preview {
                 egui::ScrollArea::vertical()
                     .id_salt(("panel-scroll", self.tool.label()))
                     .auto_shrink([false, false])
-                    .show(ui, |ui| {
+                    .show_faded(ui, |ui| {
                         egui::Frame::new()
                             .inner_margin(egui::Margin::symmetric(spec.padding as i8, 2))
                             .show(ui, |ui| {
@@ -2271,7 +2271,7 @@ impl Preview {
                 .id_salt("mask-list-scroll")
                 .auto_shrink([false, true])
                 .max_height((ui.available_height() - footer).max(60.0))
-                .show(ui, |ui| {
+                .show_faded(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 0.0;
                     for index in 0..self.masks.len() {
                         self.mask_card(ui, spec, index, compact);
@@ -2900,7 +2900,7 @@ impl Preview {
                 .id_salt("mask-strip-scroll")
                 .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
                 .auto_shrink([false, false])
-                .show(ui, |ui| {
+                .show_faded(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 10.0;
                         let (item, response) =
@@ -2987,7 +2987,7 @@ impl Preview {
                 egui::ScrollArea::vertical()
                     .id_salt(("portrait-scroll", self.tool.label()))
                     .auto_shrink([false, false])
-                    .show(ui, |ui| {
+                    .show_faded(ui, |ui| {
                         egui::Frame::new()
                             .inner_margin(egui::Margin::symmetric(spec.padding as i8, 0))
                             .show(ui, |ui| {
@@ -3055,7 +3055,7 @@ impl Preview {
                 .id_salt(("context-bar-scroll", self.tool.label()))
                 .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
                 .auto_shrink([false, false])
-                .show(ui, |ui| {
+                .show_faded(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 0.0;
                         for (index, (icon, label)) in items[..add_index].iter().enumerate() {
@@ -3861,7 +3861,7 @@ fn phone_sheet<R>(
                 egui::ScrollArea::vertical()
                     .id_salt((id, "scroll"))
                     .auto_shrink([false, false])
-                    .show(ui, add)
+                    .show_faded(ui, add)
                     .inner
             })
         })

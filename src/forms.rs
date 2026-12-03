@@ -4,6 +4,7 @@ use crate::menus::MenuItem;
 
 use crate::metrics::{control_height, Metrics, CONTROL_HEIGHT, SPACE_SM, SPACE_XS};
 use crate::responsive::ResponsiveWidth;
+use crate::scroll_fade::ScrollFade;
 
 pub fn strong_with_help(ui: &mut Ui, title: impl Into<RichText>, help: &str) {
     ui.label(title.into().strong()).on_hover_text(help);
@@ -176,7 +177,7 @@ impl ComboBox {
                     ui.set_min_width(ui.available_width());
                     egui::ScrollArea::vertical()
                         .max_height(height)
-                        .show(ui, |ui| {
+                        .show_faded(ui, |ui| {
                             ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
                             add_contents(ui)
                         })

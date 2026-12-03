@@ -2,17 +2,15 @@ use egui::{self, Color32, Margin, Stroke};
 
 use crate::metrics::{Metrics, METRICS, SPACE_LG, SPACE_SM};
 
-/// How scroll areas fade their edges where content continues beyond them:
-/// the content dissolves into the background over [`SCROLL_FADE`]'s size,
-/// fully at the edge, so people can tell there is more to scroll to. The
-/// fade grows as the hidden content does and disappears at either end.
-pub const SCROLL_FADE: egui::style::ScrollFadeStyle = egui::style::ScrollFadeStyle {
-    strength: 1.0,
-    size: 28.0,
+/// egui's own scroll fade, which the theme turns off: scroll areas fade
+/// their edges with [`ScrollFade`](crate::ScrollFade) instead.
+const EGUI_SCROLL_FADE_OFF: egui::style::ScrollFadeStyle = egui::style::ScrollFadeStyle {
+    strength: 0.0,
+    size: 0.0,
 };
 
 /// A solid scroll bar beside the content, for lists that should show they
-/// scroll, keeping the theme's edge fade ([`SCROLL_FADE`]).
+/// scroll. Keeps egui's own fade as `ui` has it, off under the theme.
 pub fn solid_scroll_style(ui: &egui::Ui) -> egui::style::ScrollStyle {
     solid_scroll(ui.spacing().scroll.fade)
 }
@@ -29,7 +27,7 @@ fn solid_scroll(fade: egui::style::ScrollFadeStyle) -> egui::style::ScrollStyle 
 
 /// A scroll bar drawn over the content that shows only while it scrolls, as
 /// touch platforms draw theirs: it takes no gutter, so content keeps even
-/// edges. Keeps the current edge fade.
+/// edges. Keeps egui's own fade as `ui` has it, off under the theme.
 pub fn overlay_scroll_style(ui: &egui::Ui) -> egui::style::ScrollStyle {
     egui::style::ScrollStyle {
         bar_width: 4.0,
@@ -299,7 +297,7 @@ impl Theme {
         style.spacing.window_margin = Margin::same(metrics.window_margin);
         style.spacing.menu_margin = Margin::same(SPACE_SM as i8);
         style.spacing.indent = SPACE_LG;
-        style.spacing.scroll = solid_scroll(SCROLL_FADE);
+        style.spacing.scroll = solid_scroll(EGUI_SCROLL_FADE_OFF);
         style.animation_time = 0.15;
         ctx.set_style_of(egui_theme, style);
         ctx.set_theme(egui_theme);
@@ -341,7 +339,7 @@ mod tests {
             Margin::same(METRICS.window_margin)
         );
         assert_eq!(style.visuals.selection.bg_fill, DARK.accent);
-        assert_eq!(style.spacing.scroll.fade, SCROLL_FADE);
+        assert_eq!(style.spacing.scroll.fade, EGUI_SCROLL_FADE_OFF);
     }
 
     #[test]

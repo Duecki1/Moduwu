@@ -60,10 +60,15 @@ application uses.
 - Single-row sliders (`SliderLayout::Auto`), `is_compact_portrait`,
   `content_margin` and `card_gap` follow the installed density instead of
   the build platform, so any platform can use the compact layouts.
-- Scroll areas fade their edges where content continues (`SCROLL_FADE`,
-  installed by the theme), so lists show that they scroll.
-  `solid_scroll_style` gives the solid 7-point scroll bar used by pickers
-  while keeping that fade.
+- Scroll areas shown with `ScrollFade::show_faded` (or `show_viewport_faded`)
+  fade their edges where content continues, so lists show that they scroll:
+  the content dissolves fully into the background at the edge over up to
+  `SCROLL_FADE_REACH`, along a smoothstep curve with no visible ends.
+  `edge_shade` paints that curve for other edges, such as a toolbar over a
+  photo. The theme turns egui's own linear fade off.
+  `solid_scroll_style` gives the solid 7-point scroll bar used by pickers.
+- Breaking: `SCROLL_FADE` is removed; scroll areas that should fade call
+  `show_faded`.
 - Breaking: `Metrics` has a new `density` field; `Metrics::for_platform` and
   `SliderMetrics::for_platform` are replaced by `new`.
 - Breaking: `compact_portrait_for_platform(viewport, android)` is

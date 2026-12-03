@@ -32,6 +32,7 @@ mod presets;
 mod preview_dialog;
 mod rail;
 mod responsive;
+mod scroll_fade;
 mod scroll_into_view;
 mod section;
 mod slider;
@@ -97,6 +98,7 @@ pub use responsive::{
     card_gap, content_margin, is_compact_portrait, persisted_panel_width, ResponsiveWidth,
     ScreenLayout,
 };
+pub use scroll_fade::{edge_shade, ScrollFade, SCROLL_FADE_REACH};
 pub use scroll_into_view::{request_scroll_into_view, scroll_into_view_on_draw};
 pub use section::{
     disclosure, divider_color, flat_section, paint_disclosure_triangle, reset_button,
@@ -112,7 +114,7 @@ pub use slider::{
 pub use switch::{toggle, toggle_row, toggle_switch};
 pub use theme::{
     overlay_scroll_style, selected_card_stroke, selection_outline, solid_scroll_style, Palette,
-    TextPalette, Theme, ThemeMode, SCROLL_FADE,
+    TextPalette, Theme, ThemeMode,
 };
 pub use tiles::{picker_heading, tile_width, IconTile, Picker, PickerPlacement, TileSize};
 pub use touch_hold::{set_long_press_duration, touch_hold, TouchHold, DEFAULT_LONG_PRESS};

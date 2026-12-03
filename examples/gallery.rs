@@ -14,7 +14,7 @@ use moduwu_design::{
     primary_button, secondary_button, segmented_button, segmented_control, singleline_text_edit,
     submenu, titled_section, toggle, toggle_button, toggle_row, toggle_switch, toggle_with_help,
     toolbar_row, tree, AngleDial, AnimatedImage, Density, Design, Dialog, DialogAction,
-    DialogKeyboard, DialogPreview, DialogSize, MenuItem, Metrics, NumberField, Slider,
+    DialogKeyboard, DialogPreview, DialogSize, MenuItem, Metrics, NumberField, ScrollFade, Slider,
     SliderLayout, SliderScale, TreeRow, DIALOG_WIDTH_FORM, DIALOG_WIDTH_PREVIEW,
 };
 
@@ -138,7 +138,7 @@ impl Gallery {
         egui::Frame::central_panel(ui.style()).show(ui, |ui| {
             self.settings(ui);
             ui.separator();
-            egui::ScrollArea::vertical().show(ui, |ui| {
+            egui::ScrollArea::vertical().show_faded(ui, |ui| {
                 ui.add_enabled_ui(self.enabled, |ui| self.controls(ui));
             });
         });

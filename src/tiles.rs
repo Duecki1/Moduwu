@@ -7,6 +7,7 @@ use crate::buttons::interaction_visuals;
 use crate::icons::Glyph;
 use crate::menu_sheet;
 use crate::metrics::{Metrics, CONTROL_HEIGHT, SPACE_XS, SPACE_XXS};
+use crate::scroll_fade::ScrollFade;
 
 /// The height and text sizes of an [`IconTile`]. Heights scale with the
 /// platform's control height, so tiles stay touch-sized.
@@ -413,7 +414,7 @@ fn picker_body<R>(
     let picked = egui::ScrollArea::vertical()
         .max_height(size.y)
         .min_scrolled_height(size.y)
-        .show(ui, add_contents)
+        .show_faded(ui, add_contents)
         .inner;
     if picked.is_some() {
         ui.close();

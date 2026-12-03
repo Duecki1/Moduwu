@@ -700,7 +700,8 @@ pub fn labelled_icon_button_width(ui: &Ui, text: &str) -> f32 {
 
 /// A button of the control height showing an optional Phosphor `icon` at
 /// [`BUTTON_ICON_SIZE`] before `text`, centred; `width` defaults to the
-/// contents plus the side padding. An empty `text` makes an icon-only button.
+/// contents plus the side padding, or to the whole row in a justified layout.
+/// An empty `text` makes an icon-only button.
 pub fn labelled_icon_button(
     ui: &mut Ui,
     kind: ButtonKind,
@@ -752,6 +753,10 @@ fn labelled_action(
 ) -> Response {
     let height = labelled_icon_button_height(ui.ctx());
     let font = egui::TextStyle::Button.resolve(ui.style());
+    // Like the text buttons, fill a justified layout such as a sheet footer.
+    let width = width.or_else(|| {
+        (!text.is_empty() && ui.layout().horizontal_justify()).then(|| ui.available_width())
+    });
     let icon_width = match (icon.is_some(), text.is_empty()) {
         (false, _) => 0.0,
         (true, true) => BUTTON_ICON_SIZE,

@@ -9,6 +9,7 @@ use crate::keyboard::unobscured_content_rect;
 use crate::metrics::{Metrics, SPACE_SM};
 use crate::preview_dialog::{preview_body, DialogPreview};
 use crate::responsive::ScreenLayout;
+use crate::scroll_fade::ScrollFade;
 
 /// The width of a centred [`Dialog`]. Bottom sheets always span the viewport.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -360,7 +361,7 @@ fn scrolling_body<R>(
         .id_salt("dialog-body")
         .max_height(max_height)
         .auto_shrink([false, true])
-        .show(ui, add_body);
+        .show_faded(ui, add_body);
     let scrolls = body.content_size.y > body.inner_rect.height() + 0.5;
     (body.inner, scrolls)
 }
