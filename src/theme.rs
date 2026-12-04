@@ -260,10 +260,10 @@ impl Theme {
         visuals.widgets.open.corner_radius = metrics.control_radius().into();
         visuals.interact_cursor = Some(egui::CursorIcon::PointingHand);
 
-        // Body and caption text: 15 and 12 points on touch layouts, 12 and
-        // 11 at compact pointer density, 13 and 11 otherwise. Buttons keep
-        // 13 points, so short controls fit at every size.
-        let (body_size, caption_size) = if metrics.touch_layout {
+        // Body and caption text: 15 and 12 points on phones, 12 and 11 at
+        // compact density, 13 and 11 otherwise. Buttons keep 13 points, so
+        // short controls fit at every size.
+        let (body_size, caption_size) = if metrics.phone_layout {
             (15.0, 12.0)
         } else if metrics.density.is_compact() {
             (12.0, 11.0)

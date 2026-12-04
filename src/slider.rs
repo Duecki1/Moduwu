@@ -118,7 +118,7 @@ impl SliderMetrics {
 /// How [`Slider::show`] arranges the label, track and value field.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SliderLayout {
-    /// One row for touch or compact density when the full label fits.
+    /// One row on phones or at compact density when the full label fits.
     #[default]
     Auto,
     /// Label and value on one row, the full-width track below.
@@ -320,7 +320,7 @@ impl<'a, Num: Numeric + Copy> Slider<'a, Num> {
         match self.layout {
             SliderLayout::Auto => {
                 let metrics = Metrics::of(ui.ctx());
-                metrics.touch_layout || metrics.density.is_compact()
+                metrics.phone_layout || metrics.density.is_compact()
             }
             SliderLayout::Stacked => false,
             SliderLayout::Compact => true,
@@ -1587,6 +1587,26 @@ mod tests {
             );
         }
         const { assert!(SliderMetrics::ANDROID.handle_radius >= SliderMetrics::DESKTOP.handle_radius) };
+    }
+
+    #[test]
+    fn automatic_layout_puts_sliders_on_one_row_only_on_phones_and_at_compact_density() {
+        for (metrics, one_row) in [
+            (Metrics::DESKTOP, false),
+            (Metrics::tablet(Density::Comfortable), false),
+            (Metrics::tablet(Density::Compact), true),
+            (Metrics::new(false, Density::Compact), true),
+            (Metrics::ANDROID, true),
+        ] {
+            let ctx = egui::Context::default();
+            metrics.install(&ctx);
+            ctx.run_ui(egui::RawInput::default(), |ui| {
+                let mut value = 0.0_f32;
+                let slider = Slider::new("Exposure", &mut value, -1.0..=1.0);
+                assert_eq!(slider.is_compact(ui), one_row, "{metrics:?}");
+            })
+            .drop_without_applying_deltas();
+        }
     }
 
     #[test]

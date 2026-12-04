@@ -1,6 +1,6 @@
 /// How tightly panels, cards and sliders are packed. Control heights stay
 /// with the input method ([`Metrics::touch_layout`]); density changes the
-/// space around them.
+/// space around them, except on phones ([`Metrics::phone_layout`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Density {
     /// Roomy margins, card gaps and slider rows.
@@ -38,6 +38,12 @@ pub struct Metrics {
     /// Touch-first input: finger-sized controls, menus as bottom sheets and
     /// long presses for context menus (Android).
     pub touch_layout: bool,
+    /// Laid out for a phone screen: larger text, single-row sliders, bottom
+    /// bar rail items and wider content margins. Touch metrics from
+    /// [`Self::new`] have it; a tablet's ([`Self::tablet`]) lay out and size
+    /// their text like a pointer screen at their density and keep only the
+    /// touch input.
+    pub phone_layout: bool,
     pub density: Density,
 }
 
@@ -91,18 +97,23 @@ impl Metrics {
             floating_action_margin: 12.0,
             window_margin: if touch { 16 } else { 12 },
             touch_layout: touch,
+            phone_layout: touch,
             density,
         }
     }
 
     /// Touch metrics for a roomy touch screen, such as a tablet, laid out
     /// like a pointer screen at `density`: finger-sized controls, with the
-    /// pointer layouts' gaps and corner radii between surfaces and cards.
+    /// pointer layouts' gaps, corner radii and margins between surfaces and
+    /// cards, and no [`Self::phone_layout`].
     pub const fn tablet(density: Density) -> Self {
         let pointer = Self::new(false, density);
         Self {
             card_gap: pointer.card_gap,
+            content_margin: pointer.content_margin,
             card_radius: pointer.card_radius,
+            window_margin: pointer.window_margin,
+            phone_layout: false,
             ..Self::new(true, density)
         }
     }

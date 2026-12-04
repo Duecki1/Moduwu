@@ -89,9 +89,9 @@ pub const fn section_heading_height(metrics: Metrics) -> f32 {
 }
 
 /// The size of a section title under `metrics`, in points: one point above
-/// the body text, so 14 points, 13 at compact density and 16 on touch layouts.
+/// the body text, so 14 points, 13 at compact density and 16 on phones.
 pub const fn section_title_size(metrics: Metrics) -> f32 {
-    if metrics.touch_layout {
+    if metrics.phone_layout {
         SECTION_TITLE_TEXT_SIZE_TOUCH
     } else if metrics.density.is_compact() {
         SECTION_TITLE_TEXT_SIZE_COMPACT

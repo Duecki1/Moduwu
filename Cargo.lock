@@ -1188,7 +1188,7 @@ dependencies = [
 
 [[package]]
 name = "moduwu-design"
-version = "8.1.0"
+version = "9.0.0"
 dependencies = [
  "eframe",
  "egui",

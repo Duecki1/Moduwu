@@ -31,10 +31,10 @@ pub const fn tool_rail_width(metrics: Metrics) -> f32 {
 }
 
 /// Height of a [`rail_item`], in points: taller when it is `labelled`. A
-/// labelled item in a `touch` layout's bottom bar packs its larger pill and
+/// labelled item in a `phone` layout's bottom bar packs its larger pill and
 /// label tighter, so the bar leaves the photo more room.
-pub const fn rail_item_height(labelled: bool, touch: bool) -> f32 {
-    match (labelled, touch) {
+pub const fn rail_item_height(labelled: bool, phone: bool) -> f32 {
+    match (labelled, phone) {
         (true, true) => 52.0,
         (true, false) => 60.0,
         (false, _) => 42.0,
@@ -66,16 +66,16 @@ pub fn rail_item<'a>(
 ) -> Response {
     let glyph = glyph.into();
     let width = ui.available_width().max(1.0);
-    // Touch layouts use the bottom bars' larger pill, glyph and label.
-    let touch = Metrics::of(ui.ctx()).touch_layout;
-    let height = rail_item_height(label.is_some(), touch);
+    // Phones use the bottom bars' larger pill, glyph and label.
+    let phone = Metrics::of(ui.ctx()).phone_layout;
+    let height = rail_item_height(label.is_some(), phone);
     let (rect, response) = ui.allocate_exact_size(egui::vec2(width, height), Sense::click());
     let enabled = ui.is_enabled();
     response.widget_info(|| {
         egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, enabled, selected, name)
     });
     if ui.is_rect_visible(rect) {
-        let (pill_size, pill_center, glyph_size, label_size, label_gap) = if touch {
+        let (pill_size, pill_center, glyph_size, label_size, label_gap) = if phone {
             (egui::vec2(52.0, 30.0), 17.0, 20.0, 12.0, 10.0)
         } else {
             (
