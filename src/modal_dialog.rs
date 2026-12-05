@@ -65,17 +65,24 @@ impl Placement {
     }
 }
 
-/// The frame of a bottom sheet: a window frame whose top corners have the
+/// The frame of a bottom sheet: a raised surface whose top corners have the
 /// surface radius of `metrics` ([`Metrics::card_radius`]). Dialogs and menu
 /// sheets share it.
+///
+/// A sheet has no outline: its sides and bottom lie on the screen's edges,
+/// where a phone's rounded corners would cut a stroke off, and its fill and
+/// the dimmed backdrop already set it apart, as applications draw their own
+/// sheets.
 pub(crate) fn sheet_frame(style: &egui::Style, metrics: Metrics) -> egui::Frame {
     let radius = metrics.card_radius.round().clamp(0.0, f32::from(u8::MAX)) as u8;
-    raised_frame(style).corner_radius(CornerRadius {
-        nw: radius,
-        ne: radius,
-        sw: 0,
-        se: 0,
-    })
+    raised_frame(style)
+        .stroke(egui::Stroke::NONE)
+        .corner_radius(CornerRadius {
+            nw: radius,
+            ne: radius,
+            sw: 0,
+            se: 0,
+        })
 }
 
 fn raised_frame(style: &egui::Style) -> egui::Frame {

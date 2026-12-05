@@ -6,7 +6,7 @@
 //! controls, switches, segmented controls and chips, icon tiles and the
 //! pickers that hold them, tree rows, menus (popups
 //! on desktop, bottom sheets on touch layouts), long presses, dialogs (modal ones, and one that pairs an image preview with its
-//! controls), short animated clips, and responsive layout utilities, including
+//! controls), progress bars, short animated clips, and responsive layout utilities, including
 //! scrolling a
 //! newly revealed widget into view and keeping dialogs above an on-screen
 //! keyboard.
@@ -30,6 +30,7 @@ mod modal_dialog;
 mod number_field;
 mod presets;
 mod preview_dialog;
+mod progress;
 mod rail;
 mod responsive;
 mod scroll_fade;
@@ -90,6 +91,7 @@ pub use modal_dialog::{Dialog, DialogResponse, DialogSize};
 pub use number_field::NumberField;
 pub use presets::Design;
 pub use preview_dialog::DialogPreview;
+pub use progress::{progress_bar, PROGRESS_BAR_HEIGHT};
 pub use rail::{
     neutral_icon_toggle_button, rail_chip, rail_chip_width, rail_item, rail_item_height,
     tool_rail_width, RAIL_CHIP_ROW_HEIGHT,

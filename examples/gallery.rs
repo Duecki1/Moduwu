@@ -11,11 +11,12 @@ use moduwu_design::{
     dialog_confirmation_buttons, dialog_window, dropdown_menu, form_combo, form_row,
     form_row_with_help, full_width_button, ghost_icon_button, ghost_icon_toggle_button,
     icon_button, icon_toggle_button, menu_checkbox_item, menu_title, navigation_row,
-    primary_button, secondary_button, segmented_button, segmented_control, singleline_text_edit,
-    submenu, titled_section, toggle, toggle_button, toggle_row, toggle_switch, toggle_with_help,
-    toolbar_row, tree, AngleDial, AnimatedImage, Density, Design, Dialog, DialogAction,
-    DialogKeyboard, DialogPreview, DialogSize, MenuItem, Metrics, NumberField, ScrollFade, Slider,
-    SliderLayout, SliderScale, TreeRow, DIALOG_WIDTH_FORM, DIALOG_WIDTH_PREVIEW,
+    primary_button, progress_bar, secondary_button, segmented_button, segmented_control,
+    singleline_text_edit, submenu, titled_section, toggle, toggle_button, toggle_row,
+    toggle_switch, toggle_with_help, toolbar_row, tree, AngleDial, AnimatedImage, Density, Design,
+    Dialog, DialogAction, DialogKeyboard, DialogPreview, DialogSize, MenuItem, Metrics,
+    NumberField, ScrollFade, Slider, SliderLayout, SliderScale, TreeRow, DIALOG_WIDTH_FORM,
+    DIALOG_WIDTH_PREVIEW,
 };
 
 fn main() -> eframe::Result {
@@ -275,6 +276,13 @@ impl Gallery {
                 .layout(layout)
                 .show(ui);
             AngleDial::new("Angle", &mut self.angle).show(ui);
+        });
+
+        titled_section(ui, "Progress", |ui| {
+            // Follows the Opacity slider, to show the fill easing.
+            progress_bar(ui, Some(self.opacity / 100.0), "Exporting");
+            ui.add_space(moduwu_design::SPACE_SM);
+            progress_bar(ui, None, "Preparing");
         });
 
         content_card(ui, |ui| {
